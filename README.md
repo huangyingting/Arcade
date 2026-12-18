@@ -51,7 +51,13 @@ docker compose up -d --build
 # docker compose --profile postgres up -d --build
 ```
 
-Health checks are exposed at `GET /api/health` (verifying live database connectivity and private storage configuration). GitHub Actions CI (`.github/workflows/ci.yml`) validates SQLite & PostgreSQL 16 migrations, linting, production builds, MV3 extension packaging, and all automated test suites; `.github/workflows/release.yml` publishes container images to GHCR and attaches the Chrome MV3 extension bundle on `v*` tags.
+Health checks are exposed at `GET /api/health` (verifying live database connectivity and private storage configuration).
+
+## Branching, Dependabot & Automated Releases
+
+- Day-to-day development and Dependabot dependency PRs (`.github/dependabot.yml` for npm, GitHub Actions, and Docker) target **`dev`**.
+- **`main`** is protected: direct pushes and force pushes are disabled; all changes enter `main` via Pull Requests from `dev` after both required CI checks pass (`Lint, Build, Extension & Full Regression Suite` and `PostgreSQL 16 Migration Parity`).
+- Merging `dev` → `main` automatically runs CI on `main`; once green, `.github/workflows/release.yml` computes the next SemVer tag (`vX.Y.Z`), tags `main`, builds & pushes the Docker image to GHCR, attaches `arcade-chrome-recorder.zip`, and publishes the GitHub Release.
 
 ## Verification
 
