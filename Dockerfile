@@ -12,6 +12,9 @@ RUN npm ci
 FROM deps AS builder
 ARG PRISMA_SCHEMA_PATH=prisma/schema.prisma
 ENV PRISMA_SCHEMA_PATH=${PRISMA_SCHEMA_PATH}
+ENV DATABASE_URL=file:./docker-build.db
+ENV NEXTAUTH_URL=http://127.0.0.1:3000
+ENV NEXTAUTH_SECRET=docker-build-placeholder-secret-at-least-32-chars
 COPY . .
 RUN npm run build && npm run extension:build
 
@@ -31,7 +34,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=deps /app/node_modules ./node_modules
+COPY --from=builder /app/node_modules ./node_modules
 RUN npx playwright install --with-deps chromium
 
 COPY --from=builder /app/package.json ./package.json
