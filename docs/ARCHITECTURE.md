@@ -169,5 +169,5 @@ flowchart LR
   Release --> GHRel["GitHub Release"]
 ```
 
-- **CI (`.github/workflows/ci.yml`)**: Runs on pushes to `dev`/`main` and all PRs; validates both Prisma schemas, runs PostgreSQL 16 migration parity checks, `npm run lint`, `npm run build`, `npm run extension:build`, and all 7 automated test suites.
-- **Release CD (`.github/workflows/release.yml`)**: Triggered automatically when CI succeeds on `main`; auto-increments `0.x.y` SemVer tags directly on the tested `main` commit, publishes the multi-stage Docker image to GHCR, attaches `showreel-chrome-recorder.zip`, and creates the GitHub Release.
+- **CI (`.github/workflows/ci.yml`)**: Runs on pushes to `dev`/`main` and all PRs; validates both Prisma schemas, runs PostgreSQL 16 migration parity checks, `npm run lint`, `npm run build`, `npm run extension:build`, and all 8 automated test suites (53 tests).
+- **Release CD (`.github/workflows/release.yml`)**: Triggered automatically when CI succeeds on `main`; auto-increments `0.x.y` SemVer tags directly on the tested `main` commit, publishes the multi-stage Docker image to `ghcr.io/huangyingting/showreel`, attaches `showreel-chrome-recorder.zip`, and creates the GitHub Release.

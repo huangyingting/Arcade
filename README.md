@@ -64,7 +64,7 @@ Online payment checkout (Stripe) and enterprise SAML/SCIM IdP provisioning are *
 
 - Active development and Dependabot dependency PRs (`.github/dependabot.yml` for npm, GitHub Actions, and Docker) target **`dev`**.
 - **`main`** is protected: direct pushes and force pushes are disabled; all changes enter `main` via Pull Requests from `dev` after both required CI checks pass (`Lint, Build, Extension & Full Regression Suite` and `PostgreSQL 16 Migration Parity`).
-- Merging `dev` → `main` runs CI on `main`; once green, `.github/workflows/release.yml` automatically creates the next `0.x.y` SemVer tag, builds & pushes the Docker image to GHCR, attaches `showreel-chrome-recorder.zip`, and publishes the GitHub Release.
+- Merging `dev` → `main` runs CI on `main`; once green, `.github/workflows/release.yml` automatically creates the next `0.x.y` SemVer tag, builds & pushes the Docker image to `ghcr.io/huangyingting/showreel`, attaches `showreel-chrome-recorder.zip`, and publishes the GitHub Release.
 
 ## Verification
 
