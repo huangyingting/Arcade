@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ArrowUpRight, Search, Home, Layers, BarChart3, Palette, Settings, Users, Inbox, Archive, Trash2, Brain, KeyRound, LogOut, Plus, Menu, X, ChevronDown, Globe } from 'lucide-react';
 import { requestJson, errorMessage } from '@/lib/client';
 import type { AccountUser, WorkspaceData } from '@/types/product';
-import { getSavedUiLang, setSavedUiLang, UI_LANGUAGES, UI_DICTIONARY, type SupportedUiLang } from '@/lib/i18n';
+import { useI18n, UI_LANGUAGES, type SupportedUiLang } from '@/lib/i18n';
 
 export function WorkspaceShell({ workspaceSlug, children }: { workspaceSlug: string; children: React.ReactNode }) {
   const pathname = usePathname();
@@ -20,7 +20,7 @@ export function WorkspaceShell({ workspaceSlug, children }: { workspaceSlug: str
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ id: string; title: string; type: string; url: string }[]>([]);
   const [error, setError] = useState('');
-  const [lang, setLang] = useState<SupportedUiLang>('en');
+  const { lang, t, setLang } = useI18n();
   useEffect(() => {
     const controller = new AbortController();
     setWorkspace(null); setError('');
@@ -31,7 +31,6 @@ export function WorkspaceShell({ workspaceSlug, children }: { workspaceSlug: str
       .catch((e) => { if (!controller.signal.aborted) setError(errorMessage(e)); });
     return () => controller.abort();
   }, [workspaceSlug]);
-  useEffect(() => { setLang(getSavedUiLang()); }, []);
   useEffect(() => {
     setOpen(false); setSearch(false); setSwitching(false);
   }, [pathname]);
@@ -52,7 +51,6 @@ export function WorkspaceShell({ workspaceSlug, children }: { workspaceSlug: str
     }, 200);
     return () => { clearTimeout(timeout); controller.abort(); };
   }, [query, search, workspaceSlug]);
-  const t = UI_DICTIONARY[lang];
   const base = `/workspaces/${workspaceSlug}`;
   const unread = workspace?.notifications.filter((n) => !n.isRead).length || 0;
   const admin = workspace && ['OWNER', 'ADMIN'].includes(workspace.role);
@@ -77,7 +75,7 @@ export function WorkspaceShell({ workspaceSlug, children }: { workspaceSlug: str
             <span className="min-w-0"><span className="block truncate text-xs font-semibold text-slate-100">{workspace?.name || 'Workspace'}</span><span className="mt-1 block font-mono text-[9px] uppercase tracking-wider text-slate-400">{workspace?.role || 'Loading account'}</span></span><ChevronDown size={14} className="shrink-0 text-slate-400" />
           </button>
           {switching && <div className="mt-2 space-y-1 rounded-lg border border-slate-700 p-2 text-xs">{workspaces.map((ws) => <Link key={ws.slug} href={`/workspaces/${ws.slug}`} className="block truncate rounded p-2 hover:bg-white/10">{ws.name}</Link>)}<Link href="/workspaces/create" className="flex items-center gap-2 p-2 text-orange-200"><Plus size={12} />New workspace</Link></div>}
-          <button onClick={() => setSearch(!search)} className="mt-4 flex w-full items-center gap-3 px-3 text-xs text-slate-400"><Search size={15} />Search your work<kbd className="ml-auto font-mono text-[9px]">Ctrl K</kbd></button>
+          <button onClick={() => setSearch(!search)} className="mt-4 flex w-full items-center gap-3 px-3 text-xs text-slate-400"><Search size={15} />{t.searchWork}<kbd className="ml-auto font-mono text-[9px]">Ctrl K</kbd></button>
         </div>
         <nav aria-label="Workspace navigation" className="mt-5 space-y-1">
           <p className="px-3 pb-2 font-mono text-[9px] uppercase tracking-[.2em] text-slate-500">Workspace</p>
@@ -88,10 +86,10 @@ export function WorkspaceShell({ workspaceSlug, children }: { workspaceSlug: str
           <Link className="nav-link" href={`${base}/archive`}><Archive size={15} />{t.archive}</Link>
           <Link className="nav-link" href={`${base}/trash`}><Trash2 size={15} />{t.trash}</Link>
           <Link className="nav-link" href={`${base}/settings/general`}><Settings size={15} />{t.settings}</Link>
-          {user?.role === 'Admin' && <Link className="nav-link" href="/admin/invitations"><KeyRound size={15} />Account invitations</Link>}
+          {user?.role === 'Admin' && <Link className="nav-link" href="/admin/invitations"><KeyRound size={15} />{t.invitations}</Link>}
           <div className="!mt-5 flex items-center justify-between border-t border-slate-700/60 px-3 pt-5">
             <div className="min-w-0"><p className="truncate text-xs font-medium">{user?.name || 'Account'}</p><p className="mt-1 truncate text-[10px] text-slate-400">{user?.email}</p></div>
-            <button aria-label="Sign out" className="ml-2 rounded p-2 text-slate-400 hover:text-white" onClick={async () => {
+            <button aria-label={t.signOut} className="ml-2 rounded p-2 text-slate-400 hover:text-white" onClick={async () => {
               try { await requestJson('/api/auth/logout', { method: 'POST' }); router.push('/auth'); router.refresh(); } catch (e) { setError(errorMessage(e)); }
             }}><LogOut size={16} /></button>
           </div>
@@ -99,8 +97,8 @@ export function WorkspaceShell({ workspaceSlug, children }: { workspaceSlug: str
       </aside>
       <div className="flex min-w-0 flex-1 flex-col md:ml-64">
         <header className="flex h-16 items-center justify-between gap-3 border-b border-slate-200 px-5 md:px-10">
-          <div className="flex min-w-0 items-center gap-3"><button aria-label="Open navigation" onClick={() => setOpen(true)} className="p-2 md:hidden"><Menu size={18} /></button><span className="eyebrow truncate">{workspace?.name || 'Arcade'} <span className="mx-2 text-slate-300">/</span> {pathname === base ? 'Overview' : pathname.split('/').at(-1)?.replaceAll('-', ' ')}</span></div>
-          <div className="flex items-center gap-4"><label className="flex items-center gap-2 text-xs text-slate-500"><Globe size={13} /><select aria-label="Navigation language" className="max-w-24 bg-transparent text-xs" value={lang} onChange={(e) => { const next = UI_LANGUAGES.find((l) => l.code === e.target.value)?.code || 'en'; setLang(next); setSavedUiLang(next); }}>{UI_LANGUAGES.map((l) => <option value={l.code} key={l.code}>{l.nativeName}</option>)}</select></label><Link href={`${base}#create`} className="flex items-center gap-1.5 text-xs font-semibold text-indigo-600">{t.create}<ArrowUpRight size={14} /></Link></div>
+          <div className="flex min-w-0 items-center gap-3"><button aria-label="Open navigation" onClick={() => setOpen(true)} className="p-2 md:hidden"><Menu size={18} /></button><span className="eyebrow truncate">{workspace?.name || 'Arcade'} <span className="mx-2 text-slate-300">/</span> {pathname === base ? t.home : pathname.split('/').at(-1)?.replaceAll('-', ' ')}</span></div>
+          <div className="flex items-center gap-4"><label className="flex items-center gap-2 text-xs text-slate-500"><Globe size={13} /><select aria-label="Navigation language" className="max-w-24 bg-transparent text-xs" value={lang} onChange={(e) => { const next = UI_LANGUAGES.find((l) => l.code === e.target.value)?.code || 'en'; setLang(next); }}>{UI_LANGUAGES.map((l) => <option value={l.code} key={l.code}>{l.nativeName}</option>)}</select></label><Link href={`${base}#create`} className="flex items-center gap-1.5 text-xs font-semibold text-indigo-600">{t.create}<ArrowUpRight size={14} /></Link></div>
         </header>
         {search && <section aria-label="Search" className="border-b border-slate-200 bg-[#fdfcf7] px-5 py-5 md:px-10"><div className="flex items-center gap-3"><Search size={18} /><input autoFocus aria-label="Search projects" className="field" placeholder="Search your demos, videos, visuals and brand kits" value={query} onChange={(e) => setQuery(e.target.value)} /><button aria-label="Close search" onClick={() => setSearch(false)}><X size={18} /></button></div><div className="mt-3 grid gap-2 sm:grid-cols-2">{results.map((r) => <Link href={r.url} className="flex justify-between rounded-lg px-3 py-2 text-sm hover:bg-slate-100" key={r.id}><span>{r.title}</span><span className="eyebrow">{r.type}</span></Link>)}</div>{!results.length && <p className="py-3 text-xs text-slate-500">No matching projects.</p>}</section>}
         <main id="main-content" className="min-w-0 flex-1">

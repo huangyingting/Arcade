@@ -132,6 +132,13 @@ const voices: Record<string, string> = {
   'yunxi-zh': 'zh-CN-YunxiNeural', 'nanami-ja': 'ja-JP-NanamiNeural',
   'keita-ja': 'ja-JP-KeitaNeural', 'sunhi-ko': 'ko-KR-SunHiNeural', 'injoon-ko': 'ko-KR-InJoonNeural',
 };
+export function recommendedVoiceForLocale(locale?: string): string {
+  const code = (locale || '').toLowerCase();
+  if (code.startsWith('zh')) return 'xiaoxiao-zh';
+  if (code.startsWith('ja')) return 'nanami-ja';
+  if (code.startsWith('ko')) return 'sunhi-ko';
+  return 'ava-natural';
+}
 function xml(value: string) {
   return value.replace(/[<>&"']/g, (character) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[character]!);
 }

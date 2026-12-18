@@ -414,3 +414,99 @@ test('portrait/square/4:5 exports honor aspect ratio, distinct scene durations, 
     }
   });
 });
+
+test('CJK rendering, BGM ducking, PII blur masks, visual layouts, ZIP bundling and S3 SigV4 driver work end to end', async () => {
+  const { buildZipArchive } = await import('../src/lib/zip');
+  const { S3StorageDriver } = await import('../src/lib/production-engine/s3-driver');
+  const http = await import('node:http');
+
+  await scoped(async () => {
+    // 1. Real CJK text rendering across split/spotlight/minimal visual presets
+    const cjkSplit = await renderVisualCardExport({
+      headline: '让产品自己讲故事 · 製品デモ · 제품 스토리',
+      subheadline: '中文、日本語、한국어 离线渲染验证',
+      ctaLabel: '立即体验',
+      templateId: 'split',
+      width: 640,
+      height: 360,
+      backgroundColor: '#1f281d',
+      headlineColor: '#f5f4ec',
+      ctaBgColor: '#b95030',
+      ctaTextColor: '#ffffff',
+    });
+    const pngBytes = await readScopedAsset(cjkSplit.fileUrl);
+    assert.equal(pngBytes.subarray(1, 4).toString(), 'PNG');
+    assert.ok(pngBytes.byteLength > 2000, 'CJK PNG must contain real rendered glyphs');
+
+    // 2. ZIP batch archive verification
+    const zip = buildZipArchive([{ name: '01-cjk.png', data: pngBytes }]);
+    assert.equal(zip.subarray(0, 4).toString('binary'), 'PK\x03\x04');
+
+    // 3. Flow GIF with PII blur mask, callout and pan-and-zoom
+    const maskedFlow = await renderFlowVideoOrGif({
+      name: 'Masked walkthrough',
+      stepsJson: JSON.stringify([{
+        title: 'Sensitive screen',
+        mediaUrl: cjkSplit.fileUrl,
+        durationSec: 0.5,
+        areas: [{ id: 'mask-1', mode: 'blur', x: 0.1, y: 0.1, width: 0.3, height: 0.2, intensity: 14 }],
+        callouts: [{ id: 'c-1', x: 0.5, y: 0.5, title: 'Note', body: 'Redacted safely' }],
+        panAndZoom: { enabled: true, x: 0.5, y: 0.5, width: 1, height: 1, scale: 1.3 },
+      }]),
+    }, 'gif');
+    assert.equal((await readScopedAsset(maskedFlow.downloadUrl)).subarray(0, 3).toString(), 'GIF');
+
+    // 4. BGM audio track mixing with volume ducking
+    const bgmFixture = path.join(root, 'bgm-fixture.mp3');
+    await runMediaCommand('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1', '-c:a', 'libmp3lame', bgmFixture]);
+    const bgmUrl = await writeAsset('audio', await fs.readFile(bgmFixture), 'mp3');
+    const mixed = await renderPromptVideoMp4({
+      name: 'BGM launch video',
+      scenesJson: JSON.stringify([{ sceneId: 's1', title: 'Launch with BGM', durationSec: 1.5, screenshotUrl: cjkSplit.fileUrl }]),
+      timelineJson: JSON.stringify({
+        captionsEnabled: true,
+        musicTrack: [{ id: 'bgm-1', trackName: 'Fixture', genre: 'Test', startSec: 0, durationSec: 1.5, volume: 0.4, audioUrl: bgmUrl }],
+      }),
+    }, '720p', 24);
+    const mixedPath = await resolveAssetPath(mixed.fileUrl);
+    const streams = JSON.parse(await runMediaCommand('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'json', mixedPath]));
+    assert.deepEqual(streams.streams.map((s: any) => s.codec_type), ['video', 'audio']);
+    assert.ok(Math.abs(await probeDuration(mixedPath) - 1.5) < 0.2);
+  });
+
+  // 5. S3StorageDriver AWS SigV4 PUT/GET/DELETE roundtrip against local HTTP server
+  const store = new Map<string, Buffer>();
+  const server = http.createServer((req, res) => {
+    const auth = req.headers.authorization || '';
+    assert.match(auth, /^AWS4-HMAC-SHA256 Credential=test-key\/\d{8}\/auto\/s3\/aws4_request/);
+    const key = req.url || '/';
+    if (req.method === 'PUT') {
+      const chunks: Buffer[] = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => { store.set(key, Buffer.concat(chunks)); res.writeHead(200); res.end(); });
+    } else if (req.method === 'GET') {
+      const hit = store.get(key);
+      if (!hit) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200); res.end(hit);
+    } else if (req.method === 'DELETE') {
+      store.delete(key); res.writeHead(204); res.end();
+    }
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const port = (server.address() as { port: number }).port;
+    const driver = new S3StorageDriver({
+      endpoint: `http://127.0.0.1:${port}`,
+      bucket: 'arcade-private',
+      region: 'auto',
+      accessKeyId: 'test-key',
+      secretAccessKey: 'test-secret-key',
+    });
+    await driver.putObject('ws-1/files/test.txt', Buffer.from('hello-s3'));
+    assert.equal((await driver.getObject('ws-1/files/test.txt')).toString(), 'hello-s3');
+    await driver.deleteObject('ws-1/files/test.txt');
+    await assert.rejects(driver.getObject('ws-1/files/test.txt'), hasCode('ASSET_UNAVAILABLE', 404));
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

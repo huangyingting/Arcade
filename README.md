@@ -30,16 +30,16 @@ Sign in, create your workspace, and create your own projects. Platform administr
 
 | Capability | Implementation |
 |---|---|
-| Interactive demos | Blank drafts or actual public-site captures, uploaded screenshots/MP4s, hotspots, callouts, chapters, consented lead forms, narration and public players/guides. |
-| Launch films | Configured Azure OpenAI creates copy/storyboards; edit scenes, upload product imagery, generate actual Azure speech, and render MP4s with Chromium/FFmpeg. Composition changes invalidate old exports/publication. |
-| Campaign visuals | User-authored or captured content, multiple exact-size canvases, palette editing, real PNG/MP4 export, optional provider-backed copy refinement/translation. |
-| Brand kits | Actual extracted colors, font names and captured imagery; editable identity, palette, assets and editorial direction. New projects can use the selected/default brand. |
-| Collections | Ordered selections of actually published demos/videos; unpublished assets are excluded from public delivery. |
-| Accounts and data | Verified invite-only admission, database sessions, workspace roles, scoped search, real viewer events and consented leads. |
+| Interactive demos | Blank drafts, public-site captures, batch uploads, or the MV3 Chrome Recorder Extension (`extensions/chrome-recorder/`). Draggable hotspots/callouts/PII blur masks, Pan & Zoom, branching, dynamic `{{variables}}`, custom multi-field lead forms, Draft/Published dual-track snapshots, Undo/Redo, version history, MP4/GIF exports, and Markdown/HTML/PDF guides. |
+| Launch films | Configured Azure OpenAI (grounded in Workspace Brand Knowledge) or direct derivation from Interactive Demos. Full scene editing, narrate-all neural speech, BGM upload with auto-ducking, burned subtitles + SRT download, non-destructive language variants, and sync or queued background MP4 renders (720p/1080p). |
+| Campaign visuals | User-authored, captured, or derived from Interactive Demos; 5 layout templates, multi-size canvases, PNG/MP4 export, and one-click ZIP batch export of all canvases. |
+| Brand kits & knowledge | Actual extracted colors, typography and imagery; Workspace Brand Knowledge entries are injected into AI generation, copy refinement and translation prompts. |
+| Collections & distribution | Ordered collections of published demos/videos, dynamic OG/SEO preview cards, `?embed=1` clean embed mode, password/email-domain/expiry/`noindex` share access controls, and multilingual audio playback. |
+| Teams, analytics & operations | Team libraries & member management, paginated filterable library, templates/duplication, review comments, step-by-step drop-off funnels across Flows/Videos/Collections, lead status/notes, Inbox notifications, HMAC-signed Outbound Webhooks (JSON/Slack/Feishu/HubSpot), Audit Log, Media Library, Orphan Media GC, S3/R2 storage driver, and optional monthly usage quotas. |
 
-Azure OpenAI, Azure Speech, Google sign-in and password-reset email are optional, explicitly configured services. Missing providers return actionable errors, never stock output. The navigation supports English, Chinese, Japanese and Korean; **the entire interface is not fully localized**. Content translation uses the configured AI provider, and share viewers use saved translations without triggering anonymous AI generation.
+Azure OpenAI, Azure Speech, Google sign-in, S3/R2 object storage and email delivery (HTTPS webhook or Resend) are optional, explicitly configured services. Missing providers return actionable errors, never stock output. The UI supports English, Simplified Chinese, Japanese and Korean via a reactive `useI18n()` switcher, and offline Chromium renders verify CJK typography.
 
-Billing, purchases, SAML/SCIM, CRM connectors, custom voices and a packaged browser-recording extension are **not implemented integrations**. Their former simulated success paths are removed or explicitly unavailable. Hosting this application does not provision these external services.
+Online payment checkout (Stripe) and SAML/SCIM directory provisioning are **not implemented integrations**; workspace plans/quotas are operator-managed, and CRM/IM workflows connect via signed Outbound Webhooks. The Chrome MV3 recorder extension lives in `extensions/chrome-recorder/` (`npm run extension:build`) for unpacked or internal enterprise loading.
 
 ## Verification
 

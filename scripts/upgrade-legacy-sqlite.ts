@@ -7,6 +7,7 @@ import { storageRoot } from '../src/lib/production-engine/storage';
 
 const schema = 'prisma/schema.prisma';
 const baseline = '20260720000000_initial';
+const baselineSchema = path.join('prisma/migrations/sqlite', baseline, 'schema.prisma');
 const approved = [
   'ALTER TABLE "AnalyticsEvent" ADD COLUMN "dedupeKey" TEXT',
   'ALTER TABLE "LeadCapture" ADD COLUMN "consentAt" DATETIME',
@@ -21,7 +22,7 @@ function cli(args: string[]) {
   return execFileSync('npx', ['prisma', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 }
 function diff() {
-  return statements(cli(['migrate', 'diff', '--from-config-datasource', '--to-schema', schema, '--script']));
+  return statements(cli(['migrate', 'diff', '--from-config-datasource', '--to-schema', baselineSchema, '--script']));
 }
 async function main() {
   const url = process.env.DATABASE_URL?.trim();

@@ -245,16 +245,20 @@ export interface VisualCanvasItem {
 }
 
 export const ELEVENLABS_VOICES = [
-  { id: 'ava-natural', name: 'Ava', style: 'Natural, Warm American Female', tone: 'Natural, Warm American Female', accent: 'US' },
-  { id: 'marcus-exec', name: 'Marcus', style: 'Confident, Executive Baritone', tone: 'Confident, Executive Baritone', accent: 'US' },
-  { id: 'elena-crisp', name: 'Elena', style: 'Crisp, Product Storyteller', tone: 'Crisp, Product Storyteller', accent: 'UK' },
-  { id: 'liam-tech', name: 'Liam', style: 'Modern Tech Launch Narrator', tone: 'Modern Tech Launch Narrator', accent: 'US' },
-  { id: 'sophia-bright', name: 'Sophia', style: 'Upbeat Growth Marketing', tone: 'Upbeat Growth Marketing', accent: 'US' },
-  { id: 'noah-calm', name: 'Noah', style: 'Calm Documentation & Guide', tone: 'Calm Documentation & Guide', accent: 'CA' },
-  { id: 'chloe-au', name: 'Chloe', style: 'Friendly SaaS Onboarding', tone: 'Friendly SaaS Onboarding', accent: 'AU' },
-  { id: 'mateo-intl', name: 'Mateo', style: 'Global Enterprise Presenter', tone: 'Global Enterprise Presenter', accent: 'ES' },
-  { id: 'aria-studio', name: 'Aria', style: 'Broadcast Commercial Lead', tone: 'Broadcast Commercial Lead', accent: 'US' },
-  { id: 'julian-deep', name: 'Julian', style: 'Cinematic Trailer Voice', tone: 'Cinematic Trailer Voice', accent: 'UK' },
+  { id: 'ava-natural', name: 'Ava (Multilingual)', style: 'Natural, Warm American Female', tone: 'Natural, Warm American Female', accent: 'US' },
+  { id: 'marcus-exec', name: 'Marcus (Multilingual)', style: 'Confident, Executive Baritone', tone: 'Confident, Executive Baritone', accent: 'US' },
+  { id: 'elena-warm', name: 'Elena (Multilingual)', style: 'Warm, Product Storyteller', tone: 'Warm, Product Storyteller', accent: 'US' },
+  { id: 'liam-crisp', name: 'Liam (Multilingual)', style: 'Crisp Tech Launch Narrator', tone: 'Crisp Tech Launch Narrator', accent: 'US' },
+  { id: 'sophia-studio', name: 'Sophia', style: 'Upbeat Growth Marketing', tone: 'Upbeat Growth Marketing', accent: 'US' },
+  { id: 'noah-calm', name: 'Noah', style: 'Calm Documentation & Guide', tone: 'Calm Documentation & Guide', accent: 'US' },
+  { id: 'chloe-bright', name: 'Chloe', style: 'Friendly SaaS Onboarding', tone: 'Friendly SaaS Onboarding', accent: 'US' },
+  { id: 'julian-british', name: 'Julian', style: 'British Executive Presenter', tone: 'British Executive Presenter', accent: 'UK' },
+  { id: 'xiaoxiao-zh', name: 'Xiaoxiao (简体中文)', style: 'Natural Mandarin Storyteller', tone: 'Natural Mandarin Storyteller', accent: 'ZH' },
+  { id: 'yunxi-zh', name: 'Yunxi (简体中文)', style: 'Clear Mandarin Male', tone: 'Clear Mandarin Male', accent: 'ZH' },
+  { id: 'nanami-ja', name: 'Nanami (日本語)', style: 'Natural Japanese Female', tone: 'Natural Japanese Female', accent: 'JA' },
+  { id: 'keita-ja', name: 'Keita (日本語)', style: 'Clear Japanese Male', tone: 'Clear Japanese Male', accent: 'JA' },
+  { id: 'sunhi-ko', name: 'SunHi (한국어)', style: 'Natural Korean Female', tone: 'Natural Korean Female', accent: 'KO' },
+  { id: 'injoon-ko', name: 'InJoon (한국어)', style: 'Clear Korean Male', tone: 'Clear Korean Male', accent: 'KO' },
 ] as const;
 
 export const TRANSLATION_LOCALES = [

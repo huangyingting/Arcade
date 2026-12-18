@@ -10,7 +10,7 @@ export default function InboxPage({ params }: { params: Promise<{ workspaceSlug:
   const [workspace, setWorkspace] = useState<{ role: string; notifications: Notification[] } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const canManage = workspace?.role === 'OWNER' || workspace?.role === 'ADMIN';
+  const canManage = Boolean(workspace);
   useEffect(() => {
     let active = true; setWorkspace(null); setError('');
     void (async () => {

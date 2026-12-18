@@ -5,6 +5,8 @@ import { brandKitForWorkspace, brandAccent } from '@/lib/assets';
 import { crawlAndCaptureWebsite } from '@/lib/production-engine/live-crawler';
 import { callAzureOpenAiJson } from '@/lib/production-engine/ai-provider';
 import { withWorkspaceStorage } from '@/lib/production-engine/storage';
+import { resolveTeamId, workspaceMemoryPrompt } from '@/lib/workspace-context';
+import { enforceWorkspaceQuota, recordAuditLog, recordQuotaUsage } from '@/lib/audit';
 import type { VideoSceneArchetype } from '@/types/domain';
 
 export const GET = api(async (request) => {
@@ -15,15 +17,18 @@ export const POST = api(async (request) => {
   const input = await body(request);
   const { workspace, user } = await workspaceAccess(text(input.workspaceSlug, 'Workspace', 100), true);
   await throttle(`generate:${user.id}`, 10, 3600);
+  await enforceWorkspaceQuota(workspace.id, 3);
   const brandKit = await brandKitForWorkspace(input.brandKitId, workspace.id);
+  const teamId = await resolveTeamId(workspace.id, input.teamId);
   const prompt = text(input.prompt, 'Creative brief', 5000);
   const durationSec = integer(input.durationSec ?? 30, 'Duration', 5, 120);
   const aspectRatio = text(input.aspectRatio ?? '16:9', 'Aspect ratio', 10);
   if (!['16:9', '9:16', '1:1'].includes(aspectRatio)) throw new HttpError(400, 'Unsupported aspect ratio.');
   const sourceUrl = text(input.sourceUrl, 'Source URL', 2000, false);
   const crawl = sourceUrl ? await withWorkspaceStorage(workspace.id, () => crawlAndCaptureWebsite(sourceUrl)) : null;
+  const memory = await workspaceMemoryPrompt(workspace.id);
   const generated = await callAzureOpenAiJson<{ name: string; scenes: { title: string; subtitle: string; narration: string }[] }>(
-    'You are a product video editor. Create 3 to 8 concise scenes using only the brief and supplied website facts. Never invent metrics, testimonials or claims. Return JSON {"name":"...", "scenes":[{"title":"...", "subtitle":"...", "narration":"..."}]}. Scene titles must be under 80 characters. No markdown.',
+    `You are a product video editor. Create 3 to 8 concise scenes using only the brief, workspace knowledge, and supplied website facts. Never invent metrics, testimonials or claims.${memory}Return JSON {"name":"...", "scenes":[{"title":"...", "subtitle":"...", "narration":"..."}]}. Scene titles must be under 80 characters. No markdown.`,
     JSON.stringify({ prompt, durationSec, brand: brandKit ? { product: JSON.parse(brandKit.productJson), voice: JSON.parse(brandKit.voiceJson) } : null, website: crawl ? { title: crawl.title, description: crawl.description, headings: crawl.headings, paragraphs: crawl.paragraphs } : null }),
     { name: '', scenes: [] },
   );
@@ -44,7 +49,7 @@ export const POST = api(async (request) => {
   const colors = { BackgroundPrimary: '#24251f', BackgroundSecondary: '#eeece4', TextPrimary: '#faf8ef', TextSecondary: '#bcbbae', AccentPrimary: '#dc7250', AccentSecondary: '#a9b796' };
   if (brandAccent(brandKit)) colors.AccentPrimary = brandAccent(brandKit)!;
   const video = await prisma.promptVideo.create({ data: {
-    workspaceId: workspace.id, createdById: user.id, brandKitId: brandKit?.id,
+    workspaceId: workspace.id, teamId, createdById: user.id, brandKitId: brandKit?.id,
     name: text(generated.data.name, 'Video name', 200), prompt, sourceUrl: sourceUrl || null,
     aspectRatio, durationSec, thumbnailUrl: scenes[0]?.screenshotUrl || null,
     scenesJson: JSON.stringify(scenes), designValuesJson: JSON.stringify({ colors, scenes: Object.fromEntries(fields) }),
@@ -61,5 +66,7 @@ export const POST = api(async (request) => {
       { id: crypto.randomUUID(), role: 'assistant', content: `Created ${scenes.length} scenes from your brief using ${generated.model}. Review the copy, generate narration if needed, then render your export.`, createdAt: new Date().toISOString() },
     ]) } },
   } });
+  await recordQuotaUsage({ workspaceId: workspace.id, actorEmail: user.email, actionType: 'AI_STORYBOARD', cost: 3, description: `Generated storyboard "${video.name}"` });
+  await recordAuditLog({ workspaceId: workspace.id, actorId: user.id, actorEmail: user.email, action: 'video.created', targetType: 'VIDEO', targetId: video.id, metadata: { name: video.name } });
   return NextResponse.json({ video }, { status: 201 });
 });

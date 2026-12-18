@@ -14,9 +14,37 @@ export { ProductionError } from './runtime';
 type Model = Record<string, any>;
 type Motion = 'none' | 'zoom-in' | 'zoom-out' | 'pan-left';
 interface Frame { html: string; duration: number; motion?: Motion }
-interface AudioTrack { url: string; start: number }
+interface AudioTrack { url: string; start: number; volume?: number; isMusic?: boolean }
 const MAX_DURATION = 180;
 const MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
+
+function srtTime(seconds: number): string {
+  const totalMs = Math.max(0, Math.round(seconds * 1000));
+  const h = Math.floor(totalMs / 3_600_000);
+  const m = Math.floor((totalMs % 3_600_000) / 60_000);
+  const s = Math.floor((totalMs % 60_000) / 1000);
+  const ms = totalMs % 1000;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
+}
+
+export function generateVideoSrt(
+  scenes: Array<{ sceneId: string; durationSec: number; title?: string }>,
+  sceneValues: Record<string, Record<string, string>>,
+): string {
+  const blocks: string[] = [];
+  let cursor = 0;
+  let cue = 1;
+  for (const scene of scenes) {
+    const dur = Math.max(0.25, Number(scene.durationSec) || 3);
+    const caption = (sceneValues[scene.sceneId]?.NarrationText || sceneValues[scene.sceneId]?.TitleText || scene.title || '').trim();
+    if (caption) {
+      blocks.push(`${cue}\n${srtTime(cursor)} --> ${srtTime(cursor + dur)}\n${caption}\n`);
+      cue++;
+    }
+    cursor += dur;
+  }
+  return blocks.join('\n');
+}
 
 export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({
@@ -150,21 +178,32 @@ async function encode(
   const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-threads', '2',
     '-protocol_whitelist', 'file,pipe', '-f', 'concat', '-safe', '1', '-i', path.join(directory, 'frames.txt')];
   const filters: string[] = [];
+  const hasVoiceover = tracks.some((t) => !t.isMusic);
   for (const [index, track] of tracks.entries()) {
-    const bytes = await readScopedAsset(track.url, scope, 8 * 1024 * 1024);
+    const bytes = await readScopedAsset(track.url, scope, 20 * 1024 * 1024);
     const format = audioFormat(bytes);
     const audioPath = path.join(directory, `audio-${index}`);
     await fs.writeFile(audioPath, bytes, { mode: 0o600 });
     const length = await probeDuration(audioPath, format);
-    if (track.start + length > total + 0.15) {
+    if (!track.isMusic && track.start + length > total + 0.15) {
       throw new ProductionError('Narration extends beyond the video timeline. Adjust scene durations before exporting.', 'AUDIO_EXCEEDS_TIMELINE', 422);
     }
-    args.push('-protocol_whitelist', 'file,pipe', '-f', format, '-i', audioPath);
-    const delay = Math.round(track.start * 1000);
-    filters.push(`[${index + 1}:a]adelay=${delay}:all=1[a${index}]`);
+    if (track.isMusic) {
+      args.push('-stream_loop', '-1', '-protocol_whitelist', 'file,pipe', '-f', format, '-i', audioPath);
+      const rawVol = typeof track.volume === 'number' ? Math.max(0.02, Math.min(1, track.volume)) : 0.35;
+      const gain = hasVoiceover ? Math.min(rawVol, 0.22) : rawVol;
+      const fadeStart = Math.max(0, total - Math.min(1, total * 0.25));
+      const fadeDur = Math.max(0.1, total - fadeStart);
+      filters.push(`[${index + 1}:a]atrim=0:${total},asetpts=PTS-STARTPTS,volume=${gain.toFixed(3)},afade=t=out:st=${fadeStart.toFixed(2)}:d=${fadeDur.toFixed(2)}[a${index}]`);
+    } else {
+      args.push('-protocol_whitelist', 'file,pipe', '-f', format, '-i', audioPath);
+      const delay = Math.round(track.start * 1000);
+      const gain = typeof track.volume === 'number' ? Math.max(0.05, Math.min(1.5, track.volume)) : 1;
+      filters.push(`[${index + 1}:a]volume=${gain.toFixed(3)},adelay=${delay}:all=1[a${index}]`);
+    }
   }
   if (tracks.length) {
-    filters.push(`${tracks.map((_, index) => `[a${index}]`).join('')}amix=inputs=${tracks.length}:normalize=0[audio]`);
+    filters.push(`${tracks.map((_, index) => `[a${index}]`).join('')}amix=inputs=${tracks.length}:duration=longest:normalize=0,atrim=0:${total}[audio]`);
     args.push('-filter_complex_threads', '1', '-filter_complex', filters.join(';'), '-map', '0:v', '-map', '[audio]', '-c:a', 'aac');
   }
   args.push('-t', String(total));
@@ -245,8 +284,9 @@ export async function renderPromptVideoMp4(
     throw new ProductionError('captionsEnabled must be a boolean.', 'INVALID_INPUT', 400);
   }
   const voiceover = list(timeline.voiceoverTrack || [], 'voiceoverTrack', false);
-  if ((timeline.musicTrack && Object.keys(timeline.musicTrack).length) || timeline.musicUrl || timeline.backgroundAudioUrl) {
-    throw new ProductionError('Music tracks are not supported by this renderer.', 'UNSUPPORTED_AUDIO_TRACK', 422);
+  const musicList = Array.isArray(timeline.musicTrack) ? list(timeline.musicTrack, 'musicTrack', false) : [];
+  if (timeline.musicUrl || timeline.backgroundAudioUrl) {
+    throw new ProductionError('Add background audio through timeline.musicTrack using an uploaded workspace audio file.', 'UNSUPPORTED_AUDIO_TRACK', 422);
   }
   if (voiceover.length > scenes.length) throw new ProductionError('Voiceover references nonexistent scenes.', 'INVALID_TIMELINE', 400);
   const frames: Frame[] = [];
@@ -255,7 +295,7 @@ export async function renderPromptVideoMp4(
   for (const [index, scene] of scenes.entries()) {
     const id = text(scene.sceneId, 'sceneId', 100) || `scene_${index + 1}`;
     const values = model(sceneValues[id] || {}, 'scene design values');
-    const narration = voiceover[index];
+    const narration = voiceover.find((clip) => clip.sceneId === id) || (!voiceover.some((clip) => clip.sceneId) ? voiceover[index] : undefined);
     const seconds = duration(scene.durationSec);
     const title = text(values.TitleText || values.SpotlightTitle || values.QuoteText || values.CtaHeadline || scene.TitleText || scene.title, 'scene title', 1000);
     const body = text(values.SubtitleText || values.SpotlightBody || values.AuthorText || scene.SubtitleText || scene.description, 'scene body');
@@ -278,8 +318,10 @@ export async function renderPromptVideoMp4(
       throw new ProductionError('Generate narration audio before exporting a narrated video.', 'NARRATION_AUDIO_REQUIRED', 422);
     }
     if (narration?.audioUrl) {
-      const start = narration.startTimeSec === undefined ? cursor : numberInRange(narration.startTimeSec, 'audio startTimeSec', 0, MAX_DURATION);
-      tracks.push({ url: text(narration.audioUrl, 'audioUrl', 2048, true), start });
+      const start = narration.startTimeSec === undefined
+        ? (narration.startSec === undefined ? cursor : numberInRange(narration.startSec, 'audio startSec', 0, MAX_DURATION))
+        : numberInRange(narration.startTimeSec, 'audio startTimeSec', 0, MAX_DURATION);
+      tracks.push({ url: text(narration.audioUrl, 'audioUrl', 2048, true), start, volume: typeof narration.volume === 'number' ? narration.volume : 1 });
     }
     const background = color(palette.BackgroundPrimary, '#111827');
     const foreground = color(palette.TextPrimary, '#F9FAFB');
@@ -295,6 +337,16 @@ export async function renderPromptVideoMp4(
     const html = await documentHtml(width, height, layout.style, layout.body);
     frames.push({ html, duration: seconds, motion });
     cursor += seconds;
+  }
+  for (const bgm of musicList.slice(0, 2)) {
+    if (bgm.audioUrl) {
+      tracks.push({
+        url: text(bgm.audioUrl, 'music audioUrl', 2048, true),
+        start: 0,
+        volume: typeof bgm.volume === 'number' ? numberInRange(bgm.volume, 'music volume', 0.02, 1) : 0.3,
+        isMusic: true,
+      });
+    }
   }
   numberInRange(cursor, 'total video duration', 0.25, MAX_DURATION);
   return renderFrames(frames, width, height, 'mp4', fps, tracks, scope);
@@ -320,6 +372,8 @@ export async function renderFlowVideoOrGif(
     const body = text(step.chapter?.subtitle || step.description, 'step description');
     if (!picture && !title && !body) throw new ProductionError('Each flow step requires text or a captured image.', 'EMPTY_STEP', 400);
     const hotspots = list(step.hotspots || [], 'hotspots', false);
+    const callouts = list(step.callouts || [], 'callouts', false);
+    const areas = list(step.areas || [], 'areas', false);
     const points = hotspots.map((hotspot) => {
       const rawX = numberInRange(hotspot.x, 'hotspot x', 0, 100);
       const rawY = numberInRange(hotspot.y, 'hotspot y', 0, 100);
@@ -328,14 +382,43 @@ export async function renderFlowVideoOrGif(
       const tooltip = label(hotspot.tooltipText || hotspot.calloutText);
       return `<div class="point" style="left:${x}%;top:${y}%"><span>●</span>${tooltip ? `<div>${tooltip}</div>` : ''}</div>`;
     }).join('');
+    const calloutHtml = callouts.map((callout) => {
+      const rawX = numberInRange(callout.x, 'callout x', 0, 100);
+      const rawY = numberInRange(callout.y, 'callout y', 0, 100);
+      const x = rawX <= 1 ? rawX * 100 : rawX;
+      const y = rawY <= 1 ? rawY * 100 : rawY;
+      const ct = label(callout.title);
+      const cb = label(callout.body);
+      return `<div class="callout" style="left:${x}%;top:${y}%"><strong>${ct}</strong>${cb ? `<span>${cb}</span>` : ''}</div>`;
+    }).join('');
+    const maskHtml = areas.map((area) => {
+      const x = numberInRange(area.x, 'area x', 0, 1) * 100;
+      const y = numberInRange(area.y, 'area y', 0, 1) * 100;
+      const w = numberInRange(area.width ?? 0.2, 'area width', 0.01, 1) * 100;
+      const h = numberInRange(area.height ?? 0.1, 'area height', 0.01, 1) * 100;
+      if (area.mode === 'highlight') {
+        return `<div class="mask-hl" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"></div>`;
+      }
+      return `<div class="mask-blur" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"></div>`;
+    }).join('');
+    const zoomEnabled = Boolean(step.panAndZoom?.enabled);
+    const zoomScale = zoomEnabled ? numberInRange(step.panAndZoom.scale ?? 1.4, 'zoom scale', 1, 3) : 1;
+    const zoomOriginX = zoomEnabled ? numberInRange(step.panAndZoom.x ?? 0.5, 'zoom x', 0, 1) * 100 : 50;
+    const zoomOriginY = zoomEnabled ? numberInRange(step.panAndZoom.y ?? 0.5, 'zoom y', 0, 1) * 100 : 50;
     frames.push({
       duration: duration(step.durationSec ?? (step.durationMs === undefined ? undefined : step.durationMs / 1000), flow.stepDurationSec ?? 2.5),
       html: await documentHtml(1280, 720,
         `body{background:${background};color:#F9FAFB;padding:28px;display:flex;flex-direction:column}
-header{display:flex;justify-content:space-between;font-size:18px;margin-bottom:16px}.stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
-img{height:100%;width:100%;min-height:0}.point{position:absolute;transform:translate(-50%,-50%);color:${primary};font-size:30px}
-.point div{font-size:14px;background:#111827;color:#FFFFFF;max-width:260px;padding:12px}h1{font-size:30px;margin:12px 0}p{font-size:18px;white-space:pre-wrap}`,
-        `<header class="mono"><span>${label(flow.name)}</span><span>${index + 1}/${steps.length}</span></header><div class="stage">${picture ? `<img src="${picture}" alt="">` : ''}${points}</div><h1>${escapeHtml(title)}</h1><p>${escapeHtml(body)}</p>`),
+header{display:flex;justify-content:space-between;font-size:18px;margin-bottom:16px}.stage{position:relative;flex:1;min-height:0;overflow:hidden;border-radius:12px}
+.media-wrap{position:relative;width:100%;height:100%;transform-origin:${zoomOriginX}% ${zoomOriginY}%;transform:scale(${zoomScale})}
+img{height:100%;width:100%;object-fit:contain}.point{position:absolute;transform:translate(-50%,-50%);color:${primary};font-size:30px}
+.point div{font-size:14px;background:#111827;color:#FFFFFF;max-width:260px;padding:12px;border-radius:8px}
+.callout{position:absolute;max-width:320px;background:#fdfcf7;color:#171e16;padding:12px 14px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:4px;font-size:14px}
+.callout span{font-size:12px;color:#555}
+.mask-blur{position:absolute;background:rgba(20,24,20,0.88);backdrop-filter:blur(14px);border-radius:6px}
+.mask-hl{position:absolute;border:3px solid ${primary};border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,0.35)}
+h1{font-size:30px;margin:12px 0}p{font-size:18px;white-space:pre-wrap}`,
+        `<header class="mono"><span>${label(flow.name)}</span><span>${index + 1}/${steps.length}</span></header><div class="stage"><div class="media-wrap">${picture ? `<img src="${picture}" alt="">` : ''}${maskHtml}${points}${calloutHtml}</div></div><h1>${escapeHtml(title)}</h1><p>${escapeHtml(body)}</p>`),
     });
   }
   numberInRange(frames.reduce((sum, frame) => sum + frame.duration, 0), 'total duration', 0.25, MAX_DURATION);
@@ -361,13 +444,42 @@ export async function renderVisualCardExport(
   if (!headline && !subheadline && !picture && !backgroundImage) {
     throw new ProductionError('A visual needs real text or an image before exporting.', 'EMPTY_VISUAL', 400);
   }
-  const html = await documentHtml(width, height,
-    `body{background-color:${color(visual.backgroundColor, '#111827')};${backgroundImage ? `background-image:url("${backgroundImage}");background-size:cover;` : ''}
-color:${color(visual.headlineColor, '#F9FAFB')};padding:${Math.round(Math.min(width, height) * 0.06)}px;display:flex;flex-direction:column;gap:16px}
+  const pad = Math.round(Math.min(width, height) * 0.06);
+  const templateId = typeof visual.templateId === 'string' ? visual.templateId : 'capture';
+  const bg = color(visual.backgroundColor, '#111827');
+  const fg = color(visual.headlineColor, '#F9FAFB');
+  const ctaBg = color(visual.ctaBgColor, '#FFFFFF');
+  const ctaFg = color(visual.ctaTextColor, '#111827');
+  const bgCss = `background-color:${bg};${backgroundImage ? `background-image:url("${backgroundImage}");background-size:cover;` : ''}`;
+  const isSplit = templateId === 'split' && width >= height && Boolean(picture);
+  const isMinimal = templateId === 'minimal';
+  const isSpotlight = templateId === 'spotlight';
+  const layoutStyle = isSplit
+    ? `body{${bgCss}color:${fg};padding:${pad}px;display:grid;grid-template-columns:1fr 1.15fr;gap:${Math.round(pad * 0.7)}px;align-items:center}
+.copy{display:flex;flex-direction:column;gap:18px}h1{font-size:${Math.max(20, width * 0.042)}px;line-height:1.08;margin:0}p{font-size:${Math.max(13, width * 0.02)}px;line-height:1.45;margin:0;opacity:.86;white-space:pre-wrap}
+.cta{align-self:flex-start;background:${ctaBg};color:${ctaFg};padding:12px 22px;border-radius:999px;font-weight:600;font-size:${Math.max(12, width * 0.017)}px}
+.media{height:100%;display:flex;align-items:center;justify-content:center}img{max-height:100%;max-width:100%;border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.35)}`
+    : isMinimal
+      ? `body{${bgCss}color:${fg};padding:${Math.round(pad * 1.3)}px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:22px}
+h1{font-size:${Math.max(24, width * 0.058)}px;line-height:1.04;max-width:85%;margin:0}p{font-size:${Math.max(14, width * 0.024)}px;line-height:1.5;max-width:72%;margin:0;opacity:.82;white-space:pre-wrap}
+.cta{background:${ctaBg};color:${ctaFg};padding:12px 26px;border-radius:999px;font-weight:600;font-size:${Math.max(12, width * 0.018)}px}
+img{max-height:46%;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.28)}`
+      : isSpotlight
+        ? `body{${bgCss}color:${fg};padding:${pad}px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px}
+h1{font-size:${Math.max(20, width * 0.045)}px;line-height:1.1;margin:0}p{font-size:${Math.max(12, width * 0.021)}px;line-height:1.4;margin:0;opacity:.84;max-width:80%;white-space:pre-wrap}
+.cta{background:${ctaBg};color:${ctaFg};padding:10px 20px;border-radius:999px;font-weight:600}
+.frame{flex:1;min-height:0;width:92%;border-radius:18px;border:1px solid rgba(255,255,255,.18);padding:12px;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center}
+.frame img{max-height:100%;max-width:100%;border-radius:10px}`
+        : `body{${bgCss}color:${fg};padding:${pad}px;display:flex;flex-direction:column;gap:16px}
 h1{font-size:${Math.max(18, width * 0.046)}px;margin:0}p{font-size:${Math.max(12, width * 0.022)}px;line-height:1.4;margin:0;white-space:pre-wrap}
-.cta{align-self:flex-start;background:${color(visual.ctaBgColor, '#FFFFFF')};color:${color(visual.ctaTextColor, '#111827')};padding:10px 18px;border-radius:24px}
-img{flex:1;min-height:0;width:100%;border-radius:12px}`,
-    `${visual.ctaLabel ? `<div class="cta">${label(visual.ctaLabel, 'ctaLabel', 300)}</div>` : ''}<h1>${escapeHtml(headline)}</h1><p>${escapeHtml(subheadline)}</p>${picture ? `<img src="${picture}" alt="">` : ''}`);
+.cta{align-self:flex-start;background:${ctaBg};color:${ctaFg};padding:10px 18px;border-radius:24px}
+img{flex:1;min-height:0;width:100%;border-radius:12px}`;
+  const layoutBody = isSplit
+    ? `<div class="copy">${visual.ctaLabel ? `<div class="cta">${label(visual.ctaLabel, 'ctaLabel', 300)}</div>` : ''}<h1>${escapeHtml(headline)}</h1><p>${escapeHtml(subheadline)}</p></div><div class="media"><img src="${picture}" alt=""></div>`
+    : isSpotlight
+      ? `${visual.ctaLabel ? `<div class="cta">${label(visual.ctaLabel, 'ctaLabel', 300)}</div>` : ''}<h1>${escapeHtml(headline)}</h1><p>${escapeHtml(subheadline)}</p>${picture ? `<div class="frame"><img src="${picture}" alt=""></div>` : ''}`
+      : `${visual.ctaLabel ? `<div class="cta">${label(visual.ctaLabel, 'ctaLabel', 300)}</div>` : ''}<h1>${escapeHtml(headline)}</h1><p>${escapeHtml(subheadline)}</p>${picture ? `<img src="${picture}" alt="">` : ''}`;
+  const html = await documentHtml(width, height, layoutStyle, layoutBody);
   if (format === 'mp4') {
     return { ...await renderFrames([{ html, duration: duration(visual.durationSec, 4) }], width, height, 'mp4', 30, [], scope), width, height };
   }

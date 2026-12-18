@@ -34,16 +34,22 @@ export const GET = api<Context>(async (_request, { params }) => {
 export const PATCH = api<Context>(async (request, { params }) => {
   const { slug } = await params;
   const input = await body(request);
-  const adminKeys = ['name', 'slug', 'privacySettings', 'translationSettings', 'pronunciationRules', 'syntheticVoices', 'advancedSettings'];
+  const onlyInboxMark = Object.keys(input).every((k) => ['markNotificationReadId', 'markAllNotificationsRead'].includes(k));
+  const adminKeys = ['name', 'slug', 'privacySettings', 'translationSettings', 'pronunciationRules', 'syntheticVoices', 'advancedSettings', 'monthlyCreditsQuota', 'resetUsedCredits'];
   const needsAdmin = adminKeys.some((key) => key in input);
-  const { workspace, user } = await workspaceAccess(slug, true, needsAdmin);
-  const data: { name?: string; slug?: string; privacySettingsJson?: string; translationSettingsJson?: string; pronunciationRulesJson?: string } = {};
+  const { workspace, user } = await workspaceAccess(slug, !onlyInboxMark, needsAdmin);
+  const data: {
+    name?: string; slug?: string; privacySettingsJson?: string; translationSettingsJson?: string;
+    pronunciationRulesJson?: string; monthlyCreditsQuota?: number; usedCreditsThisCycle?: number;
+  } = {};
   if ('name' in input) data.name = text(input.name, 'Workspace name', 100);
   if ('slug' in input) {
     const next = text(input.slug, 'Workspace URL', 64);
     if (!/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/.test(next) || ['create', 'admin'].includes(next)) throw new HttpError(400, 'Invalid workspace URL.');
     data.slug = next;
   }
+  if ('monthlyCreditsQuota' in input) data.monthlyCreditsQuota = integer(input.monthlyCreditsQuota, 'Monthly quota', 0, 1_000_000);
+  if (input.resetUsedCredits === true) data.usedCreditsThisCycle = 0;
   if ('privacySettings' in input) {
     jsonField(input.privacySettings, 'object');
     const settings = input.privacySettings as Record<string, unknown>;
@@ -75,13 +81,31 @@ export const PATCH = api<Context>(async (request, { params }) => {
       if (!teamSlug) throw new HttpError(400, 'Team name needs at least one letter or number.');
       await tx.team.create({ data: { workspaceId: workspace.id, name, slug: teamSlug, members: { create: { userId: user.id } } } });
     }
+    if (input.createFolderName) {
+      const name = text(input.createFolderName, 'Folder name', 80);
+      await tx.folder.create({ data: { workspaceId: workspace.id, name } });
+    }
+    if (input.deleteFolderId) {
+      await tx.folder.deleteMany({ where: { id: text(input.deleteFolderId, 'Folder', 100), workspaceId: workspace.id } });
+    }
+    if (input.assetTemplateToggle) {
+      const toggle = input.assetTemplateToggle as Record<string, unknown>;
+      const id = text(toggle.assetId, 'Asset ID', 100);
+      const isTemplate = Boolean(toggle.isTemplate);
+      const where = { id, workspaceId: workspace.id };
+      const result = toggle.assetType === 'FLOW' ? await tx.flow.updateMany({ where, data: { isTemplate } })
+        : toggle.assetType === 'VIDEO' ? await tx.promptVideo.updateMany({ where, data: { isTemplate } })
+        : toggle.assetType === 'VISUAL' ? await tx.visualProject.updateMany({ where, data: { isTemplate } })
+        : toggle.assetType === 'COLLECTION' ? await tx.collection.updateMany({ where, data: { isTemplate } }) : null;
+      if (!result?.count) throw new HttpError(404, 'Asset not found.');
+    }
     if (input.assetStatusChange) {
       const change = input.assetStatusChange as Record<string, unknown>;
       const id = text(change.assetId, 'Asset ID', 100);
       const status = assetStatus(change.status);
       if (status === 'PUBLISHED') throw new HttpError(400, 'Publish from the asset editor after reviewing its content.');
       const where = { id, workspaceId: workspace.id };
-      const result = change.assetType === 'FLOW' ? await tx.flow.updateMany({ where, data: { status } })
+      const result = change.assetType === 'FLOW' ? await tx.flow.updateMany({ where, data: { status, ...(status !== 'DRAFT' ? { publishedSnapshotJson: null } : {}) } })
         : change.assetType === 'VIDEO' ? await tx.promptVideo.updateMany({ where, data: { status } })
         : change.assetType === 'VISUAL' ? await tx.visualProject.updateMany({ where, data: { status } })
         : change.assetType === 'COLLECTION' ? await tx.collection.updateMany({ where, data: { status } }) : null;

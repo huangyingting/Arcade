@@ -44,17 +44,23 @@ it('upgrades and baselines without deleting or replacing existing rows', async (
   assert.equal((await db.user.findUniqueOrThrow({ where: { id: 'real-operator' } })).name, 'Existing operator');
   assert.equal((await db.workspace.findUniqueOrThrow({ where: { id: 'real-workspace' } })).name, 'Existing customer work');
   assert.equal((await db.analyticsEvent.findUniqueOrThrow({ where: { id: 'existing-event' } })).dedupeKey, null);
-  assert.equal((await db.leadCapture.findUniqueOrThrow({ where: { id: 'existing-lead' } })).consentAt, null);
+  const [leadRow] = await db.$queryRawUnsafe<{ consentAt: unknown }[]>('SELECT "consentAt" FROM "LeadCapture" WHERE "id" = ?', 'existing-lead');
+  assert.equal(leadRow.consentAt, null);
   assert.equal((await readdir(path.join(temp, 'storage/database-backups'))).length, 1);
   const history = await db.$queryRawUnsafe<{ migration_name: string }[]>('SELECT migration_name FROM "_prisma_migrations"');
   assert.deepEqual(history.map((row) => row.migration_name), ['20260720000000_initial']);
 });
-it('is idempotent and refuses unrelated schema drift before making changes', async () => {
+it('is idempotent, refuses unrelated schema drift, and deploys subsequent migrations cleanly', async () => {
   assert.equal(upgrade(true).appliedStatements, 0);
   assert.equal((await readdir(path.join(temp, 'storage/database-backups'))).length, 1);
   await db.$executeRawUnsafe('ALTER TABLE "Workspace" ADD COLUMN "UnexpectedCustomField" TEXT');
   assert.throws(() => upgrade(true), /outside the five reviewed additive changes/);
   assert.equal(await db.workspace.count(), 1);
+  await db.$executeRawUnsafe('ALTER TABLE "Workspace" DROP COLUMN "UnexpectedCustomField"');
+  execFileSync('npx', ['prisma', 'migrate', 'deploy'], { env, stdio: 'pipe' });
+  const lead = await db.leadCapture.findUniqueOrThrow({ where: { id: 'existing-lead' } });
+  assert.equal(lead.consentAt, null);
+  assert.equal(lead.status, 'NEW');
 });
 it('removes known demo records but preserves a seed account with a changed password', async () => {
   const secret = randomBytes(24).toString('base64url');

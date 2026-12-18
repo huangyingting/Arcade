@@ -146,6 +146,9 @@ model User {
   createdVisuals             VisualProject[]
   createdCollections         Collection[]
   notifications              InboxNotification[]
+  backgroundJobs             BackgroundJob[]
+  captureTokens              CaptureToken[]
+  comments                   AssetComment[]
 }
 
 model Workspace {
@@ -183,6 +186,13 @@ model Workspace {
   integrations       WorkspaceIntegration[]
   customLinks        CustomLink[]
   notifications      InboxNotification[]
+  webhooks           WorkspaceWebhook[]
+  webhookDeliveries  WorkspaceWebhookDelivery[]
+  backgroundJobs     BackgroundJob[]
+  mediaAssets        MediaAsset[]
+  auditLogs          AuditLog[]
+  captureTokens      CaptureToken[]
+  comments           AssetComment[]
 }
 
 model WorkspaceMember {
@@ -207,10 +217,11 @@ model Team {
   isPersonal  Boolean  @default(false)
   createdAt   DateTime @default(now())
 
-  workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  members   TeamMember[]
-  folders   Folder[]
-  flows     Flow[]
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  members      TeamMember[]
+  folders      Folder[]
+  flows        Flow[]
+  promptVideos PromptVideo[]
 
   @@unique([workspaceId, slug])
 }
@@ -295,12 +306,17 @@ model Flow {
   designJson       String   @default("{}")
   variablesJson    String   @default("[]")
   translationsJson String   @default("{}")
-  menuJson         String   @default("{\"enabled\":true,\"items\":[]}")
-  tagsJson         String   @default("[]")
-  viewsCount       Int      @default(0)
-  completionsCount Int      @default(0)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  menuJson              String    @default("{\"enabled\":true,\"items\":[]}")
+  tagsJson              String    @default("[]")
+  isTemplate            Boolean   @default(false)
+  version               Int       @default(1)
+  publishedSnapshotJson String?
+  publishedAt           DateTime?
+  shareSettingsJson     String    @default("{}")
+  viewsCount            Int       @default(0)
+  completionsCount      Int       @default(0)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
   workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   team      Team?         @relation(fields: [teamId], references: [id], onDelete: SetNull)
@@ -329,6 +345,7 @@ model PromptVideo {
   id                String   @id @default(cuid())
   shareId           String   @unique @default(cuid())
   workspaceId       String
+  teamId            String?
   brandKitId        String?
   createdById       String
   name              String   @default("Untitled AI Video")
@@ -339,18 +356,22 @@ model PromptVideo {
   fps               Int      @default(30)
   status            String   @default("DRAFT")
   currentVersion    Int      @default(1)
+  isTemplate        Boolean  @default(false)
   thumbnailUrl      String?
   scenesJson        String   @default("[]")
   designSchemaJson  String   @default("{}")
   designValuesJson  String   @default("{}")
   timelineJson      String   @default("{}")
   pronunciationJson String   @default("[]")
+  translationsJson  String   @default("{}")
+  shareSettingsJson String   @default("{}")
   exportsJson       String   @default("[]")
   viewsCount        Int      @default(0)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
   workspace Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  team      Team?                @relation(fields: [teamId], references: [id], onDelete: SetNull)
   brandKit  BrandKit?            @relation(fields: [brandKitId], references: [id], onDelete: SetNull)
   createdBy User                 @relation(fields: [createdById], references: [id], onDelete: Cascade)
   sessions  PromptVideoSession[]
@@ -384,9 +405,11 @@ model VisualProject {
   prompt        String
   sourceFlowId  String?
   status        String   @default("DRAFT")
+  isTemplate    Boolean  @default(false)
   thumbnailUrl  String?
   visualsJson   String   @default("[]")
   templatesJson String   @default("[]")
+  exportsJson   String   @default("[]")
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -404,11 +427,13 @@ model Collection {
   shareId     String   @unique @default(cuid())
   workspaceId String
   createdById String
-  name        String   @default("Untitled Collection")
-  status      String   @default("DRAFT")
-  headerJson  String   @default("{}")
-  itemsJson   String   @default("[]")
-  viewsCount  Int      @default(0)
+  name              String   @default("Untitled Collection")
+  status            String   @default("DRAFT")
+  isTemplate        Boolean  @default(false)
+  headerJson        String   @default("{}")
+  itemsJson         String   @default("[]")
+  shareSettingsJson String   @default("{}")
+  viewsCount        Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -436,10 +461,11 @@ model AnalyticsEvent {
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   @@index([workspaceId, createdAt])
+  @@index([workspaceId, assetType, assetId, createdAt])
 }
 
 model LeadCapture {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   workspaceId    String
   flowId         String
   flowTitle      String
@@ -447,11 +473,15 @@ model LeadCapture {
   fullName       String?
   company        String?
   role           String?
-  stepsCompleted Int      @default(1)
-  totalSteps     Int      @default(1)
-  syncedToCrm    Boolean  @default(false)
+  status         String    @default("NEW")
+  notes          String    @default("")
+  referrer       String?
+  utmSource      String?
+  stepsCompleted Int       @default(1)
+  totalSteps     Int       @default(1)
+  syncedToCrm    Boolean   @default(false)
   consentAt      DateTime?
-  createdAt      DateTime @default(now())
+  createdAt      DateTime  @default(now())
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   @@index([workspaceId, createdAt])
@@ -538,4 +568,143 @@ model RequestLimit {
   resetsAt DateTime
 
   @@index([resetsAt])
+}
+
+// ============================================================================
+// WEBHOOKS, BACKGROUND JOBS, MEDIA LIBRARY, AUDIT LOG, CAPTURE TOKENS, COMMENTS
+// ============================================================================
+
+model WorkspaceWebhook {
+  id               String    @id @default(cuid())
+  workspaceId      String
+  name             String
+  url              String
+  encryptedSecret  String
+  format           String    @default("json") // "json" | "slack" | "feishu" | "hubspot"
+  eventsJson       String    @default("[\"lead.created\",\"asset.published\",\"export.completed\"]")
+  enabled          Boolean   @default(true)
+  lastStatus       Int?
+  lastError        String?
+  lastDeliveredAt  DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  workspace  Workspace                  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  deliveries WorkspaceWebhookDelivery[]
+
+  @@index([workspaceId, enabled])
+}
+
+model WorkspaceWebhookDelivery {
+  id             String   @id @default(cuid())
+  webhookId      String
+  workspaceId    String
+  eventType      String
+  statusCode     Int?
+  ok             Boolean  @default(false)
+  error          String?
+  payloadPreview String   @default("")
+  createdAt      DateTime @default(now())
+
+  webhook   WorkspaceWebhook @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  workspace Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([webhookId, createdAt])
+  @@index([workspaceId, createdAt])
+}
+
+model BackgroundJob {
+  id          String    @id @default(cuid())
+  workspaceId String
+  userId      String
+  type        String // "VIDEO_EXPORT" | "FLOW_EXPORT" | "SITE_CAPTURE" | "VISUAL_EXPORT_ALL"
+  assetType   String
+  assetId     String
+  status      String    @default("QUEUED") // "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED"
+  progress    Int       @default(0)
+  phase       String    @default("Queued")
+  inputJson   String    @default("{}")
+  resultJson  String?
+  error       String?
+  attempts    Int       @default(0)
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([status, createdAt])
+}
+
+model MediaAsset {
+  id          String   @id @default(cuid())
+  workspaceId String
+  createdById String?
+  kind        String // "captures" | "audio" | "exports" | "files"
+  url         String   @unique
+  filename    String
+  mimeType    String
+  sizeBytes   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  workspaceId  String
+  actorId      String?
+  actorEmail   String?
+  action       String
+  targetType   String
+  targetId     String?
+  metadataJson String   @default("{}")
+  createdAt    DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+}
+
+model CaptureToken {
+  id          String    @id @default(cuid())
+  workspaceId String
+  userId      String
+  name        String
+  tokenPrefix String
+  tokenHash   String    @unique
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, revokedAt])
+}
+
+model AssetComment {
+  id         String    @id @default(cuid())
+  workspaceId String
+  assetType  String // "FLOW" | "VIDEO" | "VISUAL" | "COLLECTION"
+  assetId    String
+  stepId     String?
+  authorId   String
+  authorName String
+  body       String
+  resolved   Boolean   @default(false)
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, assetType, assetId, createdAt])
 }

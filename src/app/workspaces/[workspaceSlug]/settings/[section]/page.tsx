@@ -3,6 +3,8 @@
 import { use, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { WorkspaceShell } from '@/components/workspace/WorkspaceShell';
+import { WebhooksPanel } from '@/components/workspace/WebhooksPanel';
+import { SecurityTokensAndAuditPanel } from '@/components/workspace/SecurityTokensAndAuditPanel';
 import { ELEVENLABS_VOICES, TRANSLATION_LOCALES } from '@/types/domain';
 
 const sections = [
@@ -255,8 +257,40 @@ export default function WorkspaceSettingsPage({ params }: { params: Promise<{ wo
           {canManage && <p className="mt-5 text-sm text-slate-500">Your own membership and the workspace owner cannot be changed here. Removing someone revokes workspace and team access, not their Arcade account.</p>}
         </>}
         {section === 'brand-kits' && <><p className="mt-3 text-sm text-slate-500">Review your colors, typography, and product direction before using them in a project.</p>{canManage && <form onSubmit={createBrand} className="mt-6 flex flex-wrap items-end gap-3"><label htmlFor="brand-url" className="field-label flex-1">Brand website<input id="brand-url" type="url" required value={brandUrl} onChange={event => setBrandUrl(event.target.value)} placeholder="https://your-company.com" className="field mt-2 w-full" disabled={pending} /></label><button className="btn-primary" disabled={pending}>{pending ? 'Extracting brand…' : 'Create brand kit'}</button></form>}<div className="mt-6 divide-y divide-slate-200">{(workspace.brandKits || []).map(kit => <Link key={kit.id} href={`/workspaces/${workspaceSlug}/settings/brand-kits/${kit.id}`} className="flex flex-wrap justify-between gap-3 py-5"><div><p className="font-semibold">{kit.name}</p><p className="mt-1 text-sm text-slate-500">{kit.sourceUrl}</p></div><span className="tag">{kit.status} ↗</span></Link>)}</div>{!workspace.brandKits?.length && <p className="empty-state mt-5">No brand kits yet. Add your website to create one.</p>}</>}
-        {section === 'billing' && <><p className="mt-4 text-sm text-slate-500">Recorded plan</p><p className="mt-2 text-3xl font-semibold">{workspace.planTier}</p><dl className="mt-6 grid gap-4 sm:grid-cols-3">{[['Monthly quota', workspace.monthlyCreditsQuota], ['Bonus balance', workspace.bonusCreditsBalance], ['Used this cycle', workspace.usedCreditsThisCycle]].map(([label, value]) => <div key={label}><dt className="text-sm text-slate-500">{label}</dt><dd className="stat-number mt-2">{value}</dd></div>)}</dl><p className="mt-6 text-sm text-slate-500">Online checkout, credit purchases, and plan changes are not available. These balances are not a payment confirmation.</p><Link href={`/workspaces/${workspaceSlug}/usage`} className="btn-secondary mt-5">View usage ledger →</Link></>}
-        {section === 'security' && <div className="mt-5 space-y-5"><p>Account registration is invitation-only. Workspace settings cannot change platform admission rules.</p><div className="empty-state"><h3 className="font-semibold">SSO and directory sync are not available</h3><p className="mt-2 text-sm">SAML, SCIM, and identity provider provisioning are not connected. No security policy is activated by this page.</p></div><Link href="/forgot-password" className="btn-secondary">Password recovery</Link></div>}
+        {section === 'billing' && <>
+          <p className="mt-4 text-sm text-slate-500">Recorded plan</p>
+          <p className="mt-2 text-3xl font-semibold">{workspace.planTier}</p>
+          <dl className="mt-6 grid gap-4 sm:grid-cols-3">
+            {[
+              ['Monthly quota (0 = unlimited)', workspace.monthlyCreditsQuota],
+              ['Bonus balance', workspace.bonusCreditsBalance],
+              ['Used this cycle', workspace.usedCreditsThisCycle],
+            ].map(([label, value]) => <div key={String(label)}><dt className="text-sm text-slate-500">{label}</dt><dd className="stat-number mt-2">{value}</dd></div>)}
+          </dl>
+          {canManage && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const quota = Number(new FormData(e.currentTarget).get('quota'));
+                if (Number.isInteger(quota) && quota >= 0) void save({ monthlyCreditsQuota: quota });
+              }}
+              className="mt-6 flex flex-wrap items-end gap-3 border-t border-slate-200 pt-5"
+            >
+              <label className="field-label">Monthly usage ceiling (credits, 0 for unlimited)
+                <input name="quota" type="number" min={0} max={1000000} defaultValue={workspace.monthlyCreditsQuota} className="field mt-1 w-48" disabled={pending} />
+              </label>
+              <button disabled={pending} className="btn-primary !min-h-10 !text-xs">Save quota</button>
+              <button type="button" disabled={pending} onClick={() => void save({ resetUsedCredits: true })} className="btn-secondary !min-h-10 !text-xs">Reset cycle counter</button>
+            </form>
+          )}
+          <p className="mt-6 text-sm text-slate-500">Online checkout is not provisioned. Real AI, speech, and render usage is recorded honestly in the ledger.</p>
+          <Link href={`/workspaces/${workspaceSlug}/usage`} className="btn-secondary mt-5">View usage ledger →</Link>
+        </>}
+        {section === 'security' && <div className="mt-5 space-y-5">
+          <p>Account registration is invitation-only. Workspace settings cannot weaken platform admission rules.</p>
+          <Link href="/forgot-password" className="btn-secondary">Password recovery</Link>
+          <SecurityTokensAndAuditPanel workspaceSlug={workspaceSlug} canManage={canManage} />
+        </div>}
         {section === 'privacy' && <>
           <p className="mt-3 text-sm text-slate-500">Control viewer event collection and save workspace preferences. These are not a compliance certification. Review each project before sharing; data residency is not configured here.</p>
           <label className="mt-5 flex items-center justify-between gap-6 border-b border-slate-200 py-4 text-sm"><span>Collect viewer analytics on published walkthroughs</span><input type="checkbox" disabled={readOnly} checked={privacy.collectViewerAnalytics !== false} onChange={event => setPrivacy({ ...privacy, collectViewerAnalytics: event.target.checked })} className="h-4 w-4 accent-orange-700" /></label>
@@ -267,7 +301,7 @@ export default function WorkspaceSettingsPage({ params }: { params: Promise<{ wo
           <div>{checkboxes(privacy, setPrivacy, [['anonymizeViewerIp', 'Prefer anonymized viewer IP addresses'], ['autoRedactEmailsInDom', 'Prefer email redaction during capture'], ['cookielessAnalytics', 'Prefer cookie-less viewer analytics'], ['allowSearchEngineIndexing', 'Allow indexing of public share pages']])}</div>
           <button type="button" disabled={readOnly || !Number.isInteger(privacy.retentionDays ?? 365) || (privacy.retentionDays ?? 365) < 1 || (privacy.retentionDays ?? 365) > 730} onClick={() => void save({ privacySettings: { ...privacy, retentionDays: privacy.retentionDays ?? 365 } })} className="btn-primary mt-6">{pending ? 'Saving…' : 'Save privacy preferences'}</button>
         </>}
-        {section === 'integrations' && <div className="empty-state mt-6"><h3 className="font-semibold">No live integrations available</h3><p className="mt-2 text-sm">CRM synchronization, Slack delivery, and third-party connectors are not configured. Leads remain in your workspace; saving a preference does not connect an account.</p><Link href={`/workspaces/${workspaceSlug}/leads`} className="btn-secondary mt-5">View captured leads</Link></div>}
+        {section === 'integrations' && <WebhooksPanel workspaceSlug={workspaceSlug} canManage={canManage} />}
         {section === 'translations' && <><p className="mt-3 text-sm text-slate-500">Choose your workspace language preferences. Translation and audio generation require a configured provider and an explicit project action.</p><label htmlFor="default-locale" className="field-label mt-6 block">Default language<select id="default-locale" disabled={readOnly} className="field mt-2 w-full" value={translations.defaultLocale || ''} onChange={event => setTranslations({ ...translations, defaultLocale: event.target.value })}><option value="">Not set</option>{TRANSLATION_LOCALES.map(locale => <option key={locale.code} value={locale.code}>{locale.name}</option>)}</select></label>{checkboxes(translations, setTranslations, [['autoDetectBrowserLocale', 'Prefer the viewer’s browser language'], ['translateVoiceoverAudio', 'Include voiceover in translation requests']])}<fieldset disabled={readOnly} className="mt-6"><legend className="field-label mb-4">Enabled languages</legend><div className="grid gap-3 sm:grid-cols-3">{TRANSLATION_LOCALES.map(locale => <label key={locale.code} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={(translations.enabledLocales || []).includes(locale.code)} onChange={event => setTranslations({ ...translations, enabledLocales: event.target.checked ? [...(translations.enabledLocales || []), locale.code] : (translations.enabledLocales || []).filter((code: string) => code !== locale.code) })} />{locale.name}</label>)}</div></fieldset>{saveButton({ translationSettings: translations })}</>}
         {section === 'pronunciation' && <><p className="mt-3 text-sm text-slate-500">Tell voice generation how to say your product names and abbreviations.</p>{canManage && <form onSubmit={async event => { event.preventDefault(); const next = [...rules, { id: crypto.randomUUID(), word: word.trim(), replacement: replacement.trim() }]; if (await save({ pronunciationRules: next })) { setRules(next); setWord(''); setReplacement(''); } }} className="mt-6 grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]"><label htmlFor="word" className="field-label">Word<input id="word" required value={word} onChange={event => setWord(event.target.value)} className="field mt-2 w-full" disabled={pending} /></label><label htmlFor="replacement" className="field-label">Spoken as<input id="replacement" required value={replacement} onChange={event => setReplacement(event.target.value)} className="field mt-2 w-full" disabled={pending} /></label><button className="btn-primary" disabled={pending || !word.trim() || !replacement.trim()}>{pending ? 'Saving…' : 'Add rule'}</button></form>}<div className="mt-6 divide-y divide-slate-200">{rules.map(rule => <div key={rule.id} className="flex items-center justify-between gap-4 py-4"><p><span className="font-mono">{rule.word}</span><span className="mx-3 text-slate-400">→</span>{rule.replacement}</p>{canManage && <button className="btn-quiet" disabled={pending} aria-label={`Remove pronunciation for ${rule.word}`} onClick={async () => { const next = rules.filter(item => item.id !== rule.id); if (await save({ pronunciationRules: next })) setRules(next); }}>Remove</button>}</div>)}</div>{!rules.length && <p className="empty-state mt-5">No pronunciation rules yet.</p>}</>}
         {section === 'synthetic-voices' && <><p className="mt-3 text-sm text-slate-500">Voice presets require a configured speech provider. Preview generation may consume credits.</p>{speechAvailable === null ? <p className="mt-4 text-sm" role="status">Checking speech availability…</p> : !speechAvailable && <p className="empty-state mt-5">Speech previews are unavailable in this deployment. Ask your administrator to configure a speech provider.</p>}<div className="mt-6 divide-y divide-slate-200">{ELEVENLABS_VOICES.map(voice => <div key={voice.id} className="flex items-center justify-between gap-4 py-4"><div><p className="font-medium">{voice.name}</p><p className="text-sm text-slate-500">{voice.style}</p></div><button className="btn-secondary" disabled={readOnly || playing !== null || !speechAvailable} onClick={() => void previewVoice(voice.id, voice.name)}>{playing === voice.id ? 'Previewing…' : 'Preview'}</button></div>)}</div>{playing && <button className="btn-quiet mt-4" onClick={() => { audio.current?.pause(); setPlaying(null); }}>Stop playback</button>}</>}

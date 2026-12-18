@@ -7,8 +7,11 @@
 - Workspace membership is checked for every private resource. OWNER/ADMIN manage workspace settings; EDITOR can create/edit content; VIEWER is read-only. Platform administrator status does not grant implicit access to someone else's workspace.
 - SQLite and PostgreSQL have separate generated migration baselines under `prisma/migrations/`. JSON content is stored as bounded serialized JSON, not native JSONB columns.
 - Capture uses actual Chromium with public-network validation and DNS pinning. AI/speech require configured Azure services. Rendering uses bundled fonts, real captured/uploaded media and FFmpeg; there is no Remotion execution, arbitrary generated-code execution, simulated export or AI fallback content.
-- Generation and rendering are bounded synchronous operations, not durable distributed background jobs. The UI reports actual processing and failures; it does not invent progress percentages. Configure reverse-proxy timeouts for long-running exports and size the host for Chromium/FFmpeg.
-- Media is stored outside `public/`. `/api/media` authorizes workspace members or files referenced by genuinely published content, supports byte ranges, and revokes anonymous access after unpublication. Do not put the private storage directory on a public CDN or directly expose it through a reverse proxy.
+- Generation and rendering support both synchronous endpoints and a durable `BackgroundJob` queue with bounded concurrency (`ARCADE_MAX_CONCURRENT_JOBS`, default `2`, polled via `/api/jobs`). Configure reverse-proxy timeouts for synchronous exports and size the host for Chromium/FFmpeg with installed Noto CJK fonts for CJK offline rendering.
+- Media is stored outside `public/` on local disk by default, or in an S3-compatible bucket (`ARCADE_STORAGE_BACKEND=s3`) using AWS Signature V4. `/api/media` authorizes workspace members or files referenced by genuinely published snapshots, supports byte ranges, and revokes anonymous access after unpublication. Do not directly expose private storage through a reverse proxy.
+- Published Flows project from an immutable `publishedSnapshotJson` so authors can save drafts safely without altering live viewers or exposing unpublished draft media. Share access controls support passwords, approved email domains, expirations, and `noindex`.
+- Outbound Webhooks (`Settings → Integrations`) validate destination URLs against the SSRF/DNS-pinning policy, sign payloads with AES-256-GCM-protected HMAC-SHA256 secrets (`X-Arcade-Signature`), format JSON/Slack/Feishu/HubSpot payloads, and persist delivery logs.
+- Authenticated browser recording uses revocable workspace-scoped `CaptureToken`s (`Settings → Security`) paired with the Manifest V3 extension in `extensions/chrome-recorder/` (`npm run extension:build`).
 - Public players read explicit publication projections. They never fall back to another asset. Viewer analytics respects DNT and workspace collection preferences; an optional consent banner gates collection. VIEW/COMPLETED counters deduplicate each visitor per UTC day. They measure activity, not verified identities or marketing attribution.
 - Leads require an actual published form step and explicit consent; consent time is retained. No automatic CRM synchronization is claimed.
 
@@ -65,8 +68,8 @@ Invitations use manual private link delivery. The UI never says an email was que
 
 ## Maintenance and recovery
 
-- Run `npm run db:maintain` on a deployment scheduler daily. It expires sessions/rate-limit keys/registration remnants/invitations/reset tokens and deletes analytics/leads older than each workspace's configured 1–730-day retention.
-- Exported files and captures are retained until operator-managed storage cleanup. Back up first; do not delete referenced files. An automated orphan-media collector is not implemented.
+- Run `npm run db:maintain` on a deployment scheduler daily. It expires sessions/rate-limit keys/registration remnants/invitations/reset tokens, prunes completed jobs and webhook deliveries older than 30 days, and deletes analytics/leads older than each workspace's configured 1–730-day retention.
+- Run `npm run db:gc:orphans` (supports `--dry-run` and `--grace-hours=24`) after backups to reclaim unreferenced local media files while preserving all files referenced by drafts, published snapshots, versions, exports, brand kits, and the media library.
 - Back up the database and storage together, rehearse restoration, monitor free disk/CPU/memory, and collect application logs. Unexpected API failures are logged server-side while clients receive a generic error.
 - Do not run multiple long exports per CPU core without deployment-level resource limits. Horizontal rendering queues, payment processing, SSO/SCIM, CRM sync, custom voice training and an authenticated recording extension remain separate work, not hidden mock implementations.
 
