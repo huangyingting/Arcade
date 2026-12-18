@@ -1,4 +1,4 @@
-export const ACCOUNT_ADMISSION_MODES = ['invitation-only'] as const;
+export const ACCOUNT_ADMISSION_MODES = ['invitation-only', 'domain-allowlist'] as const;
 export type AccountAdmissionMode = (typeof ACCOUNT_ADMISSION_MODES)[number];
 
 export function normalizeAccountEmail(email: string): string {
@@ -17,8 +17,44 @@ export function isValidAccountEmail(email: string): boolean {
   );
 }
 
+export function allowedSignupDomains(): string[] {
+  const raw = process.env.ARCADE_ALLOWED_SIGNUP_DOMAINS?.trim() || '';
+  if (!raw) return [];
+  return [...new Set(
+    raw
+      .split(',')
+      .map((d) => d.trim().toLowerCase().replace(/^@/, ''))
+      .filter((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)),
+  )];
+}
+
+export function isEmailDomainAllowedForSignup(email: string): boolean {
+  if (!isValidAccountEmail(email)) return false;
+  const domains = allowedSignupDomains();
+  if (!domains.length) return false;
+  const domain = normalizeAccountEmail(email).split('@')[1] || '';
+  return domains.includes(domain);
+}
+
 export function accountAdmissionMode(): AccountAdmissionMode {
-  return 'invitation-only';
+  return allowedSignupDomains().length > 0 ? 'domain-allowlist' : 'invitation-only';
+}
+
+export function isLoopbackOrigin(request: Request): boolean {
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim().toLowerCase() || '';
+  const canonical = process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || request.url;
+  let host = '';
+  try {
+    host = new URL(canonical).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  const isLocal = (h: string) => h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]';
+  if (forwardedHost) {
+    const cleanFwd = forwardedHost.replace(/:\d+$/, '');
+    if (!isLocal(cleanFwd)) return false;
+  }
+  return isLocal(host);
 }
 
 export function accountAdmissionPublicOrigin(requestUrl?: string): string {

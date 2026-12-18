@@ -5,13 +5,15 @@ import { brandKitForWorkspace, brandAccent } from '@/lib/assets';
 import { crawlAndCaptureWebsite } from '@/lib/production-engine/live-crawler';
 import { callAzureOpenAiJson } from '@/lib/production-engine/ai-provider';
 import { withWorkspaceStorage } from '@/lib/production-engine/storage';
-import { resolveTeamId, workspaceMemoryPrompt } from '@/lib/workspace-context';
+import { hiddenTeamIdsForUser, resolveTeamId, workspaceMemoryPrompt } from '@/lib/workspace-context';
 import { enforceWorkspaceQuota, recordAuditLog, recordQuotaUsage } from '@/lib/audit';
 import type { VideoSceneArchetype } from '@/types/domain';
 
 export const GET = api(async (request) => {
-  const { workspace } = await workspaceAccess(workspaceQuery(request));
-  return NextResponse.json({ videos: await prisma.promptVideo.findMany({ where: { workspaceId: workspace.id, status: { not: 'DELETED' } }, orderBy: { updatedAt: 'desc' } }) });
+  const { workspace, user, role } = await workspaceAccess(workspaceQuery(request));
+  const hiddenTeams = await hiddenTeamIdsForUser(workspace.id, user.id, role);
+  const videos = await prisma.promptVideo.findMany({ where: { workspaceId: workspace.id, status: { not: 'DELETED' } }, orderBy: { updatedAt: 'desc' } });
+  return NextResponse.json({ videos: hiddenTeams.size ? videos.filter((v) => !v.teamId || !hiddenTeams.has(v.teamId)) : videos });
 });
 export const POST = api(async (request) => {
   const input = await body(request);

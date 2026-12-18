@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { WorkspaceShell } from '@/components/workspace/WorkspaceShell';
 
 type Member = { id: string; userId: string; user: { id: string; name?: string; email?: string } };
-type Team = { id: string; slug: string; name: string; members?: Member[] };
+type Team = { id: string; slug: string; name: string; isPersonal?: boolean; visibility?: string; members?: Member[] };
 type Asset = { id: string; teamId: string | null; name: string; status: string; updatedAt: string; shareId?: string };
 
 export default function TeamLibraryPage({ params }: { params: Promise<{ workspaceSlug: string; teamSlug: string }> }) {
@@ -69,10 +69,43 @@ export default function TeamLibraryPage({ params }: { params: Promise<{ workspac
     finally { setBusy(false); }
   }
 
+  async function toggleVisibility(nextVisibility: 'WORKSPACE' | 'TEAM_ONLY') {
+    if (!team) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const res = await fetch(`/api/workspaces/${encodeURIComponent(workspaceSlug)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ updateTeamVisibility: { teamId: team.id, visibility: nextVisibility } }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Unable to update team visibility.');
+      setNotice(nextVisibility === 'TEAM_ONLY' ? 'Team is now private to team members and workspace admins.' : 'Team is now visible across the workspace.');
+      await load();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to update visibility.'); }
+    finally { setBusy(false); }
+  }
+
   return (
     <WorkspaceShell workspaceSlug={workspaceSlug}>
       <main className="page-wrap">
-        <header className="mb-8"><p className="eyebrow">02 / Team library</p><h1 className="page-title mt-3">{team?.name || 'Team library'}</h1><p className="page-intro mt-4">Interactive walkthroughs and launch videos assigned to this team.</p></header>
+        <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="eyebrow">02 / Team library {team?.visibility === 'TEAM_ONLY' ? '· Private (Team-only)' : ''}</p>
+            <h1 className="page-title mt-3">{team?.name || 'Team library'}</h1>
+            <p className="page-intro mt-4">Interactive walkthroughs and launch videos assigned to this team.</p>
+          </div>
+          {isAdmin && team && !team.isPersonal && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void toggleVisibility(team.visibility === 'TEAM_ONLY' ? 'WORKSPACE' : 'TEAM_ONLY')}
+              className="btn-secondary !text-xs"
+            >
+              {team.visibility === 'TEAM_ONLY' ? 'Switch to Workspace-wide' : 'Restrict to Team-only'}
+            </button>
+          )}
+        </header>
         {error && <p role="alert" className="status-error mb-4">{error}</p>}
         {notice && <p role="status" className="status-success mb-4">{notice}</p>}
         {!workspace ? !error && <p role="status">Loading team library…</p> : !team ? (

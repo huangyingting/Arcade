@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 
@@ -11,6 +11,21 @@ function SignInForm() {
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const [setupRequired, setSetupRequired] = useState(false);
+  const [domainSignup, setDomainSignup] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const errParam = search.get('error');
+    if (errParam === 'AccountDisabled') setError('This account has been suspended by a platform administrator.');
+    else if (errParam === 'InvitationRequired') setError('An account invitation is required before signing in.');
+    void fetch('/api/setup').then((r) => r.json()).then((d) => {
+      if (!active) return;
+      if (d?.setupRequired) setSetupRequired(true);
+      if (d?.domainSignupEnabled) setDomainSignup(true);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [search]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -53,6 +68,13 @@ function SignInForm() {
         <p className="eyebrow">Welcome back</p>
         <h2 className="mt-3 text-3xl font-semibold tracking-tight">Sign in</h2>
         <p className="mt-3 text-sm text-slate-500">Use the account associated with your invitation.</p>
+        {setupRequired && (
+          <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+            <p className="font-semibold">Fresh self-hosted installation detected</p>
+            <p className="mt-1">No administrator account exists yet. Launch the first-run wizard to create your root administrator and workspace.</p>
+            <Link href="/setup" className="btn-primary mt-3 !min-h-9 !text-xs">Start initial setup →</Link>
+          </div>
+        )}
         {error && <p className="status-error mt-5" role="alert">{error}</p>}
         <form onSubmit={submit} className="mt-8 space-y-5">
           <label className="field-label block" htmlFor="email">Email
@@ -65,8 +87,8 @@ function SignInForm() {
           <button className="btn-primary w-full" disabled={pending}>{pending ? 'Signing in…' : 'Sign in →'}</button>
         </form>
         <div className="mt-8 border-t border-slate-200 pt-6 text-sm text-slate-500">
-          <p>New accounts are invitation-only. Ask your administrator for a registration link.</p>
-          <Link href="/register" className="mt-3 inline-block text-slate-900 underline underline-offset-4">About account access</Link>
+          <p>{domainSignup ? 'Members with an approved company email domain can create an account directly, or use an invitation link.' : 'New accounts are invitation-only. Ask your administrator for a registration link.'}</p>
+          <Link href="/register" className="mt-3 inline-block text-slate-900 underline underline-offset-4">{domainSignup ? 'Create an account →' : 'About account access'}</Link>
         </div>
       </section>
     </main>

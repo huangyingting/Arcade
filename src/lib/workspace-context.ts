@@ -32,6 +32,31 @@ export async function resolveTeamId(workspaceId: string, requestedTeamId: unknow
   return personal?.id ?? null;
 }
 
+export async function hiddenTeamIdsForUser(workspaceId: string, userId: string, role: string): Promise<Set<string>> {
+  if (role === 'OWNER' || role === 'ADMIN') return new Set();
+  const privateTeams = await prisma.team.findMany({
+    where: { workspaceId, visibility: 'TEAM_ONLY' },
+    select: { id: true, members: { where: { userId }, select: { id: true } } },
+  });
+  return new Set(privateTeams.filter((t) => t.members.length === 0).map((t) => t.id));
+}
+
+export async function assertTeamAssetVisible(
+  workspaceId: string,
+  teamId: string | null | undefined,
+  userId: string,
+  role: string,
+) {
+  if (!teamId || role === 'OWNER' || role === 'ADMIN') return;
+  const team = await prisma.team.findFirst({
+    where: { id: teamId, workspaceId },
+    select: { visibility: true, members: { where: { userId }, select: { id: true } } },
+  });
+  if (team?.visibility === 'TEAM_ONLY' && team.members.length === 0) {
+    throw new HttpError(404, 'Project not found.');
+  }
+}
+
 export async function indexMediaAsset(input: {
   workspaceId: string;
   createdById?: string | null;

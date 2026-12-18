@@ -4,7 +4,7 @@ import { use, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
-type Invitation = { status: string; maskedEmail?: string; email?: string; expiresAt?: string };
+type Invitation = { status: string; maskedEmail?: string; email?: string; expiresAt?: string; targetWorkspace?: { name: string; role: string } | null };
 
 export default function InvitationPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
@@ -53,6 +53,11 @@ export default function InvitationPage({ params }: { params: Promise<{ token: st
       {error && <p role="alert" className="status-error mt-5">{error}</p>}
       {loading ? <p role="status" className="mt-6">Checking invitation…</p> : invitation?.status?.toLowerCase() === 'pending' ? <>
         <p className="mt-4 text-sm text-slate-500">Invited as {invitation.maskedEmail || 'the email on this invitation'}. {invitation.expiresAt && `Expires ${new Date(invitation.expiresAt).toLocaleDateString()}.`}</p>
+        {invitation.targetWorkspace && (
+          <p className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+            Accepting this invitation automatically adds you to <strong>{invitation.targetWorkspace.name}</strong> as <strong>{invitation.targetWorkspace.role}</strong>.
+          </p>
+        )}
         <form onSubmit={submit} className="mt-6 space-y-4">
           <label htmlFor="name" className="field-label block">Name<input id="name" autoComplete="name" required maxLength={100} value={name} onChange={event => setName(event.target.value)} className="field mt-2 w-full" /></label>
           <label htmlFor="email" className="field-label block">Invited email<input id="email" type="email" autoComplete="email" required maxLength={320} value={email} onChange={event => setEmail(event.target.value)} className="field mt-2 w-full" /></label>

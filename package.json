@@ -23,9 +23,10 @@
     "test:engine": "tsx --test tests/engine.test.ts",
     "test:upgrade": "tsx --test tests/upgrade.test.ts",
     "test:platform": "tsx --test tests/platform.test.ts",
+    "test:selfhost": "tsx --test tests/selfhost-rbac.test.ts",
     "test:providers": "tsx tests/providers.live.ts",
     "test:e2e": "tsx --test tests/product.test.ts",
-    "test": "npm run test:upgrade && npm run test:engine && npm run test:e2e && npm run test:platform"
+    "test": "npm run test:upgrade && npm run test:engine && npm run test:e2e && npm run test:platform && npm run test:selfhost"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",

@@ -19,9 +19,12 @@ export async function currentUser() {
     if (!token) continue;
     const session = await prisma.session.findUnique({
       where: { sessionToken: token },
-      include: { user: { select: publicUser } },
+      include: { user: { select: { ...publicUser, disabledAt: true } } },
     });
-    if (session && session.expires > new Date()) return session.user;
+    if (session && session.expires > new Date() && !session.user.disabledAt) {
+      const { disabledAt: _d, ...safeUser } = session.user;
+      return safeUser;
+    }
   }
   return null;
 }

@@ -20,9 +20,9 @@ npm run build
 npm start
 ```
 
-The bootstrap command reads a password from standard input; supply a strong password and finish input with EOF. There is intentionally **no HTTP bootstrap-admin endpoint**. For development, use `npm run dev`.
+On a fresh empty installation, either open **`/setup`** in your browser for the guided first-run wizard (protected by `ARCADE_SETUP_TOKEN` or a one-time server startup log token on public hosts, and permanently locked once the first administrator is created) or run `npm run bootstrap:admin` from the CLI.
 
-Sign in, create your workspace, and create your own projects. Platform administrators create account invitations; share the returned invitation link privately. Workspace owners/admins can then add accepted accounts as editors or viewers.
+Platform administrators manage invitations (`/admin/invitations`, optionally pre-bound to a workspace & role) and accounts (`/admin/users`, promote backup admins or suspend departed accounts). By default admission is strictly invitation-only; self-hosted teams can optionally set `ARCADE_ALLOWED_SIGNUP_DOMAINS` to allow verified company email domains to register directly. Workspaces support `OWNER`/`ADMIN`/`EDITOR`/`VIEWER` RBAC, ownership transfer, protected deletion, and optional `TEAM_ONLY` private teams.
 
 **Existing installations:** do not run initial migrations against an existing nonempty database without an upgrade/baseline procedure. `npm run db:upgrade:legacy` previews the five supported additive SQLite changes; adding `-- --apply` backs up the database, preserves/verifies all rows and records the baseline. Other schema differences are refused. See [operations](docs/05_PRODUCTION_OPERATIONS.md).
 

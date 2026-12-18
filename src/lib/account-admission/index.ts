@@ -8,4 +8,5 @@ export * from './registration';
 export * from './credentials';
 export * from './bootstrap';
 export * from './social';
+export * from './setup';
 

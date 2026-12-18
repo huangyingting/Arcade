@@ -2,6 +2,7 @@
 
 import { use, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { WorkspaceShell } from '@/components/workspace/WorkspaceShell';
 import { WebhooksPanel } from '@/components/workspace/WebhooksPanel';
 import { SecurityTokensAndAuditPanel } from '@/components/workspace/SecurityTokensAndAuditPanel';
@@ -30,9 +31,15 @@ function parse<T,>(value: string | undefined, fallback: T): T {
 
 export default function WorkspaceSettingsPage({ params }: { params: Promise<{ workspaceSlug: string; section: string }> }) {
   const { workspaceSlug, section } = use(params);
+  const router = useRouter();
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [platformAdmin, setPlatformAdmin] = useState(false);
   const [name, setName] = useState('');
+  const [deleteConfirmSlug, setDeleteConfirmSlug] = useState('');
+  const [transferUserId, setTransferUserId] = useState<string | null>(null);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState<MemberRole>('EDITOR');
+  const [inviteLink, setInviteLink] = useState('');
   const [privacy, setPrivacy] = useState<Config>({});
   const [translations, setTranslations] = useState<Config>({});
   const [advanced, setAdvanced] = useState<Config>({});
@@ -163,6 +170,54 @@ export default function WorkspaceSettingsPage({ params }: { params: Promise<{ wo
       setError(error instanceof Error ? error.message : 'Unable to update workspace membership.');
     } finally { setPending(false); }
   }
+  async function transferOwnership(targetUserId: string) {
+    if (workspace?.role !== 'OWNER' || pending) return;
+    setPending(true); setError(''); setMessage('');
+    try {
+      const res = await fetch(`/api/workspaces/${encodeURIComponent(workspaceSlug)}/transfer-ownership`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ targetUserId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Unable to transfer ownership.');
+      setTransferUserId(null);
+      setMessage('Ownership transferred. Reloading workspace permissions…');
+      window.location.reload();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to transfer ownership.'); }
+    finally { setPending(false); }
+  }
+  async function deleteWorkspace(event: React.FormEvent) {
+    event.preventDefault();
+    if (workspace?.role !== 'OWNER' || pending) return;
+    setPending(true); setError(''); setMessage('');
+    try {
+      const res = await fetch(`/api/workspaces/${encodeURIComponent(workspaceSlug)}`, {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirmSlug: deleteConfirmSlug.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Unable to delete workspace.');
+      router.replace('/workspaces');
+      router.refresh();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to delete workspace.'); }
+    finally { setPending(false); }
+  }
+  async function issueBoundInvite(event: React.FormEvent) {
+    event.preventDefault();
+    if (!platformAdmin || !workspace || pending) return;
+    setPending(true); setError(''); setMessage(''); setInviteLink('');
+    try {
+      const res = await fetch('/api/admin/invitations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: inviteEmail.trim(), targetWorkspaceSlug: workspace.slug, targetWorkspaceRole: inviteRole }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Unable to create workspace invitation.');
+      setInviteEmail('');
+      setInviteLink(data.acceptUrl || '');
+      setMessage(`One-step invitation created. Accepting it automatically adds them to ${workspace.name} as ${inviteRole}.`);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to create invitation.'); }
+    finally { setPending(false); }
+  }
   async function createBrand(event: React.FormEvent) {
     event.preventDefault();
     if (!canManage) return;
@@ -204,17 +259,45 @@ export default function WorkspaceSettingsPage({ params }: { params: Promise<{ wo
       {loading ? <p role="status">Loading workspace settings…</p> : workspace && <section className="panel max-w-4xl">
         <h2 className="panel-heading">{sections.find(([id]) => id === section)?.[1] || 'Unknown settings section'}</h2>
         {!canManage && <p className="mt-3 text-sm text-slate-500">Read-only access. Workspace owners and administrators can change these settings.</p>}
-        {section === 'general' && <form onSubmit={event => { event.preventDefault(); void save({ name: name.trim() }); }} className="mt-6 space-y-5"><label htmlFor="workspace-name" className="field-label block">Workspace name<input id="workspace-name" className="field mt-2 w-full" required maxLength={100} disabled={readOnly} value={name} onChange={event => setName(event.target.value)} /></label><label htmlFor="workspace-slug" className="field-label block">Workspace address<input id="workspace-slug" className="field mt-2 w-full font-mono" readOnly value={workspace.slug} /></label><button disabled={readOnly || !name.trim()} className="btn-primary">{pending ? 'Saving…' : 'Save workspace name'}</button></form>}
+        {section === 'general' && <>
+          <form onSubmit={event => { event.preventDefault(); void save({ name: name.trim() }); }} className="mt-6 space-y-5"><label htmlFor="workspace-name" className="field-label block">Workspace name<input id="workspace-name" className="field mt-2 w-full" required maxLength={100} disabled={readOnly} value={name} onChange={event => setName(event.target.value)} /></label><label htmlFor="workspace-slug" className="field-label block">Workspace address<input id="workspace-slug" className="field mt-2 w-full font-mono" readOnly value={workspace.slug} /></label><button disabled={readOnly || !name.trim()} className="btn-primary">{pending ? 'Saving…' : 'Save workspace name'}</button></form>
+          {workspace.role === 'OWNER' && (
+            <form onSubmit={deleteWorkspace} className="mt-10 space-y-4 rounded-xl border border-red-200 bg-red-50/70 p-5">
+              <h3 className="font-semibold text-red-900">Danger zone · Delete workspace</h3>
+              <p className="text-xs leading-relaxed text-red-800">Permanently deletes this workspace and all its walkthroughs, videos, visuals, brand kits, leads, and analytics. Type <code className="font-mono font-semibold">{workspace.slug}</code> to confirm.</p>
+              <div className="flex flex-wrap items-end gap-3">
+                <input aria-label="Confirm workspace slug" value={deleteConfirmSlug} onChange={(e) => setDeleteConfirmSlug(e.target.value)} placeholder={workspace.slug} className="field min-w-56 flex-1 font-mono text-xs" disabled={pending} />
+                <button disabled={pending || deleteConfirmSlug.trim() !== workspace.slug} className="btn-secondary !border-red-400 !text-red-800">Delete workspace permanently</button>
+              </div>
+            </form>
+          )}
+        </>}
         {section === 'members' && <>
-          <p className="mt-3 text-sm text-slate-500">Manage access to this workspace. Editors can create and edit projects; viewers have read-only access. Only the owner can appoint or change administrators.</p>
-          <aside className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-5">
-            <h3 className="font-semibold">Account invitation first. Workspace access second.</h3>
-            <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-slate-600">
-              <li>A platform administrator must invite the person to Arcade. They must accept the invitation and finish registering with a verified email.</li>
-              <li>A workspace owner or administrator can then add that registered email below. This does not send an invitation or create a new account.</li>
-            </ol>
-            {platformAdmin ? <Link href="/admin/invitations" className="btn-secondary mt-5">Manage account invitations ↗</Link> : <p className="mt-4 text-sm text-slate-500">Need a new account? Ask your platform administrator to issue an invitation first.</p>}
-          </aside>
+          <p className="mt-3 text-sm text-slate-500">Manage access to this workspace. Editors can create and edit projects; viewers have read-only access. Only the owner can appoint administrators or transfer ownership.</p>
+          {platformAdmin ? (
+            <form onSubmit={issueBoundInvite} className="mt-6 space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold">One-step invite directly into {workspace.name}</h3>
+                <Link href="/admin/invitations" className="text-xs underline">All platform invitations ↗</Link>
+              </div>
+              <p className="text-xs text-slate-600">Creates a one-time account invitation pre-bound to this workspace so the recipient joins immediately upon registering.</p>
+              <div className="grid items-end gap-3 md:grid-cols-[1fr_auto_auto]">
+                <label className="field-label">New user email<input type="email" required maxLength={254} value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} disabled={pending} className="field mt-1.5 w-full" /></label>
+                <label className="field-label">Role<select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as MemberRole)} disabled={pending} className="field mt-1.5 w-full"><option value="EDITOR">Editor</option><option value="VIEWER">Viewer</option>{workspace.role === 'OWNER' && <option value="ADMIN">Administrator</option>}</select></label>
+                <button disabled={pending || !inviteEmail.trim()} className="btn-primary !min-h-10 !text-xs">Create invite link →</button>
+              </div>
+              {inviteLink && (
+                <div className="pt-2">
+                  <input readOnly value={inviteLink} onFocus={(e) => e.target.select()} className="field w-full font-mono text-xs" />
+                </div>
+              )}
+            </form>
+          ) : (
+            <aside className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-5">
+              <h3 className="font-semibold">Account invitation first. Workspace access second.</h3>
+              <p className="mt-2 text-sm text-slate-600">Need a brand-new account? Ask a platform administrator to issue a workspace-bound invitation link, or add an already-registered email below.</p>
+            </aside>
+          )}
           {canManage && <form onSubmit={event => {
             event.preventDefault();
             void updateMembership('POST', { email: memberEmail.trim(), role: newMemberRole });
@@ -244,6 +327,17 @@ export default function WorkspaceSettingsPage({ params }: { params: Promise<{ wo
                     <option value="VIEWER">Viewer</option><option value="EDITOR">Editor</option>{workspace.role === 'OWNER' && <option value="ADMIN">Administrator</option>}
                   </select>
                   <button type="button" className="btn-secondary" disabled={pending || selectedRole === member.role} onClick={() => void updateMembership('PATCH', { memberId: member.id, role: selectedRole })}>Save role</button>
+                  {workspace.role === 'OWNER' && member.role === 'ADMIN' && (
+                    transferUserId === member.user.id ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-medium text-amber-800">Make OWNER (you become ADMIN)?</span>
+                        <button type="button" className="btn-primary !min-h-8 !px-3 !text-xs" disabled={pending} onClick={() => void transferOwnership(member.user.id)}>Confirm transfer</button>
+                        <button type="button" className="btn-quiet !text-xs" disabled={pending} onClick={() => setTransferUserId(null)}>Cancel</button>
+                      </div>
+                    ) : (
+                      <button type="button" className="btn-quiet !text-xs" disabled={pending} onClick={() => setTransferUserId(member.user.id)}>Transfer ownership</button>
+                    )
+                  )}
                   {removeMemberId === member.id ? <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm">Remove workspace access?</span>
                     <button type="button" className="btn-secondary" disabled={pending} onClick={() => void updateMembership('PATCH', { memberId: member.id, remove: true })}>Confirm removal</button>

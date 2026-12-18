@@ -6,11 +6,12 @@ import { validateSteps } from '@/lib/validation';
 import { crawlAndCaptureWebsite } from '@/lib/production-engine/live-crawler';
 import { withWorkspaceStorage } from '@/lib/production-engine/storage';
 import { capturedSteps, defaultDesign } from '@/lib/content';
-import { resolveTeamId } from '@/lib/workspace-context';
+import { hiddenTeamIdsForUser, resolveTeamId } from '@/lib/workspace-context';
 import { recordAuditLog } from '@/lib/audit';
 
 export const GET = api(async (request) => {
-  const { workspace } = await workspaceAccess(workspaceQuery(request));
+  const { workspace, user, role } = await workspaceAccess(workspaceQuery(request));
+  const hiddenTeams = await hiddenTeamIdsForUser(workspace.id, user.id, role);
   const params = new URL(request.url).searchParams;
   const teamSlug = params.get('teamSlug') || '';
   const status = params.get('status') || '';
@@ -22,9 +23,10 @@ export const GET = api(async (request) => {
   if (templateOnly) where.isTemplate = true;
   if (teamSlug) {
     const team = await prisma.team.findFirst({ where: { workspaceId: workspace.id, slug: teamSlug }, select: { id: true } });
-    where.teamId = team?.id || '__none__';
+    where.teamId = team && !hiddenTeams.has(team.id) ? team.id : '__none__';
   }
-  return NextResponse.json({ flows: await prisma.flow.findMany({ where, orderBy: { updatedAt: 'desc' }, include: { brandKit: true, team: { select: { id: true, name: true, slug: true } } } }) });
+  const flows = await prisma.flow.findMany({ where, orderBy: { updatedAt: 'desc' }, include: { brandKit: true, team: { select: { id: true, name: true, slug: true } } } });
+  return NextResponse.json({ flows: hiddenTeams.size ? flows.filter((f) => !f.teamId || !hiddenTeams.has(f.teamId)) : flows });
 });
 export const POST = api(async (request) => {
   const input = await body(request);

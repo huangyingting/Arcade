@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { api, body, HttpError, integer, jsonField, text, workspaceAccess } from '@/lib/api';
 import { assetStatus } from '@/lib/assets';
+import { hiddenTeamIdsForUser } from '@/lib/workspace-context';
+import { recordAuditLog } from '@/lib/audit';
 
 type Context = { params: Promise<{ slug: string }> };
 const safeMemberUser = { id: true, name: true, email: true, image: true } as const;
@@ -10,6 +12,7 @@ export const GET = api<Context>(async (_request, { params }) => {
   const { slug } = await params;
   const { workspace, role, user } = await workspaceAccess(slug);
   const admin = ['OWNER', 'ADMIN'].includes(role);
+  const hiddenTeams = await hiddenTeamIdsForUser(workspace.id, user.id, role);
   const data = await prisma.workspace.findUnique({
     where: { id: workspace.id },
     include: {
@@ -28,14 +31,20 @@ export const GET = api<Context>(async (_request, { params }) => {
       notifications: { where: { OR: [{ userId: null }, { userId: user.id }] }, orderBy: { createdAt: 'desc' }, take: 100 },
     },
   });
-  return NextResponse.json({ workspace: { ...data, role }, user });
+  const filtered = data && hiddenTeams.size ? {
+    ...data,
+    teams: data.teams.filter((t) => !hiddenTeams.has(t.id)),
+    flows: data.flows.filter((f) => !f.teamId || !hiddenTeams.has(f.teamId)),
+    promptVideos: data.promptVideos.filter((v) => !v.teamId || !hiddenTeams.has(v.teamId)),
+  } : data;
+  return NextResponse.json({ workspace: { ...filtered, role }, user });
 });
 
 export const PATCH = api<Context>(async (request, { params }) => {
   const { slug } = await params;
   const input = await body(request);
   const onlyInboxMark = Object.keys(input).every((k) => ['markNotificationReadId', 'markAllNotificationsRead'].includes(k));
-  const adminKeys = ['name', 'slug', 'privacySettings', 'translationSettings', 'pronunciationRules', 'syntheticVoices', 'advancedSettings', 'monthlyCreditsQuota', 'resetUsedCredits'];
+  const adminKeys = ['name', 'slug', 'privacySettings', 'translationSettings', 'pronunciationRules', 'syntheticVoices', 'advancedSettings', 'monthlyCreditsQuota', 'resetUsedCredits', 'updateTeamVisibility'];
   const needsAdmin = adminKeys.some((key) => key in input);
   const { workspace, user } = await workspaceAccess(slug, !onlyInboxMark, needsAdmin);
   const data: {
@@ -79,7 +88,16 @@ export const PATCH = api<Context>(async (request, { params }) => {
       const name = text(input.createTeamName, 'Team name', 80);
       const teamSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       if (!teamSlug) throw new HttpError(400, 'Team name needs at least one letter or number.');
-      await tx.team.create({ data: { workspaceId: workspace.id, name, slug: teamSlug, members: { create: { userId: user.id } } } });
+      const visibility = input.createTeamVisibility === 'TEAM_ONLY' ? 'TEAM_ONLY' : 'WORKSPACE';
+      await tx.team.create({ data: { workspaceId: workspace.id, name, slug: teamSlug, visibility, members: { create: { userId: user.id } } } });
+    }
+    if (input.updateTeamVisibility) {
+      const patch = input.updateTeamVisibility as Record<string, unknown>;
+      const teamId = text(patch.teamId, 'Team ID', 100);
+      const visibility = patch.visibility === 'TEAM_ONLY' ? 'TEAM_ONLY' : patch.visibility === 'WORKSPACE' ? 'WORKSPACE' : '';
+      if (!visibility) throw new HttpError(400, 'Choose WORKSPACE or TEAM_ONLY visibility.');
+      const res = await tx.team.updateMany({ where: { id: teamId, workspaceId: workspace.id, isPersonal: false }, data: { visibility } });
+      if (!res.count) throw new HttpError(404, 'Team not found or visibility cannot be changed on Personal library.');
     }
     if (input.createFolderName) {
       const name = text(input.createFolderName, 'Folder name', 80);
@@ -114,4 +132,28 @@ export const PATCH = api<Context>(async (request, { params }) => {
     if (Object.keys(data).length) await tx.workspace.update({ where: { id: workspace.id }, data });
   });
   return GET(new Request(request.url), { params: Promise.resolve({ slug: data.slug || slug }) });
+});
+
+export const DELETE = api<Context>(async (request, { params }) => {
+  const { slug } = await params;
+  const { workspace, role, user } = await workspaceAccess(slug, true, true);
+  if (role !== 'OWNER') {
+    throw new HttpError(403, 'Only the workspace owner can delete this workspace.');
+  }
+  const input = await body(request);
+  const confirmSlug = text(input.confirmSlug, 'Confirmation workspace address', 100);
+  if (confirmSlug !== workspace.slug) {
+    throw new HttpError(400, `Type "${workspace.slug}" exactly to confirm permanent deletion.`);
+  }
+  await recordAuditLog({
+    workspaceId: workspace.id,
+    actorId: user.id,
+    actorEmail: user.email,
+    action: 'workspace.deleted',
+    targetType: 'WORKSPACE',
+    targetId: workspace.id,
+    metadata: { slug: workspace.slug, name: workspace.name },
+  });
+  await prisma.workspace.delete({ where: { id: workspace.id } });
+  return NextResponse.json({ ok: true });
 });

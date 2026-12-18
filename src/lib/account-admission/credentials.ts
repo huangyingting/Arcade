@@ -20,7 +20,7 @@ export async function authenticatePassword(input: {
   });
 
   const valid = await verifyPassword(input.password, user?.passwordCredential?.passwordHash || DUMMY_PASSWORD_HASH);
-  if (!valid || !user?.passwordCredential || !user.emailVerified) return null;
+  if (!valid || !user?.passwordCredential || !user.emailVerified || user.disabledAt) return null;
 
   const session = await createDatabaseSession(user.id);
   return { user, session };

@@ -81,17 +81,20 @@ model AccountInvitation {
   activeForEmail  String?   @unique
   tokenHash       String?   @unique
   status          String    @default("PENDING") // "PENDING" | "ACCEPTED" | "REVOKED" | "EXPIRED"
-  invitedById     String?
-  acceptedById    String?
-  expiresAt       DateTime
-  acceptedAt      DateTime?
-  revokedAt       DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @default(now()) @updatedAt
+  targetWorkspaceId   String?
+  targetWorkspaceRole String?
+  invitedById         String?
+  acceptedById        String?
+  expiresAt           DateTime
+  acceptedAt          DateTime?
+  revokedAt           DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @default(now()) @updatedAt
 
-  invitedBy  User?                @relation("AccountInvitationInviter", fields: [invitedById], references: [id], onDelete: SetNull)
-  acceptedBy User?                @relation("AccountInvitationAcceptor", fields: [acceptedById], references: [id], onDelete: SetNull)
-  emails     AccountEmailOutbox[]
+  invitedBy       User?                @relation("AccountInvitationInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+  acceptedBy      User?                @relation("AccountInvitationAcceptor", fields: [acceptedById], references: [id], onDelete: SetNull)
+  targetWorkspace Workspace?           @relation(fields: [targetWorkspaceId], references: [id], onDelete: SetNull)
+  emails          AccountEmailOutbox[]
 
   @@index([status, expiresAt])
   @@index([normalizedEmail, createdAt])
@@ -128,6 +131,7 @@ model User {
   name                String    @default("")
   image               String?
   role                String    @default("Creator") // "Admin" | "Creator" | "Viewer"
+  disabledAt          DateTime?
   passwordHash        String?
   onboardingRole      String?
   onboardingGoalsJson String    @default("[]")
@@ -193,6 +197,7 @@ model Workspace {
   auditLogs          AuditLog[]
   captureTokens      CaptureToken[]
   comments           AssetComment[]
+  invitations        AccountInvitation[]
 }
 
 model WorkspaceMember {
@@ -215,6 +220,7 @@ model Team {
   slug        String
   iconColor   String   @default("#4F46E5")
   isPersonal  Boolean  @default(false)
+  visibility  String   @default("WORKSPACE") // "WORKSPACE" | "TEAM_ONLY"
   createdAt   DateTime @default(now())
 
   workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)

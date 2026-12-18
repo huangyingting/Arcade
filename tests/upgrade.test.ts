@@ -41,9 +41,9 @@ it('previews only five additive statements without modifying the legacy database
 it('upgrades and baselines without deleting or replacing existing rows', async () => {
   const result = upgrade(true);
   assert.equal(result.appliedStatements, 5); assert.equal(result.rowsPreserved, true);
-  assert.equal((await db.user.findUniqueOrThrow({ where: { id: 'real-operator' } })).name, 'Existing operator');
-  assert.equal((await db.workspace.findUniqueOrThrow({ where: { id: 'real-workspace' } })).name, 'Existing customer work');
-  assert.equal((await db.analyticsEvent.findUniqueOrThrow({ where: { id: 'existing-event' } })).dedupeKey, null);
+  assert.equal((await db.user.findUniqueOrThrow({ where: { id: 'real-operator' }, select: { name: true } })).name, 'Existing operator');
+  assert.equal((await db.workspace.findUniqueOrThrow({ where: { id: 'real-workspace' }, select: { name: true } })).name, 'Existing customer work');
+  assert.equal((await db.analyticsEvent.findUniqueOrThrow({ where: { id: 'existing-event' }, select: { dedupeKey: true } })).dedupeKey, null);
   const [leadRow] = await db.$queryRawUnsafe<{ consentAt: unknown }[]>('SELECT "consentAt" FROM "LeadCapture" WHERE "id" = ?', 'existing-lead');
   assert.equal(leadRow.consentAt, null);
   assert.equal((await readdir(path.join(temp, 'storage/database-backups'))).length, 1);

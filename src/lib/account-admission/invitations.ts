@@ -10,6 +10,8 @@ export type CreateAccountInvitationInput = {
   email: string;
   invitedById?: string;
   expiresAt?: Date;
+  targetWorkspaceId?: string | null;
+  targetWorkspaceRole?: 'ADMIN' | 'EDITOR' | 'VIEWER' | null;
 };
 
 export type AccountInvitationGrant = {
@@ -24,6 +26,7 @@ export type PublicInvitationView = {
   maskedEmail: string | null;
   email?: string;
   expiresAt: Date | null;
+  targetWorkspace?: { name: string; role: string } | null;
 };
 
 function invitationExpiry(now: Date, requested?: Date): Date {
@@ -123,6 +126,19 @@ export async function createAccountInvitation(
       );
     }
 
+    let resolvedWorkspaceId: string | null = null;
+    let resolvedWorkspaceRole: string | null = null;
+    if (input.targetWorkspaceId) {
+      const ws = await prisma.workspace.findUnique({ where: { id: input.targetWorkspaceId }, select: { id: true } });
+      if (!ws) throw new AccountAdmissionError(400, 'invalid_workspace', 'Target workspace was not found.');
+      const role = input.targetWorkspaceRole || 'EDITOR';
+      if (!['ADMIN', 'EDITOR', 'VIEWER'].includes(role)) {
+        throw new AccountAdmissionError(400, 'invalid_role', 'Choose an administrator, editor, or viewer workspace role.');
+      }
+      resolvedWorkspaceId = ws.id;
+      resolvedWorkspaceRole = role;
+    }
+
     const invitation = await prisma.accountInvitation.create({
       data: {
         email: input.email.trim(),
@@ -130,6 +146,8 @@ export async function createAccountInvitation(
         activeForEmail: normalizedEmail,
         tokenHash,
         invitedById: input.invitedById || null,
+        targetWorkspaceId: resolvedWorkspaceId,
+        targetWorkspaceRole: resolvedWorkspaceRole,
         expiresAt,
       },
     });
@@ -163,6 +181,8 @@ export async function inspectAccountInvitation(
       email: true,
       status: true,
       expiresAt: true,
+      targetWorkspaceRole: true,
+      targetWorkspace: { select: { name: true } },
     },
   });
 
@@ -193,6 +213,9 @@ export async function inspectAccountInvitation(
     maskedEmail: maskEmail(invitation.email),
     email: invitation.email,
     expiresAt: invitation.expiresAt,
+    targetWorkspace: invitation.targetWorkspace
+      ? { name: invitation.targetWorkspace.name, role: invitation.targetWorkspaceRole || 'EDITOR' }
+      : null,
   };
 }
 
@@ -281,6 +304,10 @@ export async function listAccountInvitations() {
       },
       acceptedBy: {
         select: { id: true, name: true, email: true },
+      },
+      targetWorkspaceRole: true,
+      targetWorkspace: {
+        select: { id: true, name: true, slug: true },
       },
     },
   });

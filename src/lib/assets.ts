@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { HttpError, jsonField, safeLink, text, workspaceAccess } from '@/lib/api';
+import { assertTeamAssetVisible } from '@/lib/workspace-context';
 
 export const editableStatuses = ['DRAFT', 'PUBLISHED', 'ARCHIVED', 'DELETED'] as const;
 
@@ -7,12 +8,14 @@ export async function flowAccess(id: string, write = false) {
   const asset = await prisma.flow.findUnique({ where: { id } });
   if (!asset) throw new HttpError(404, 'Demo not found.');
   const access = await workspaceAccess(asset.workspaceId, write);
+  await assertTeamAssetVisible(asset.workspaceId, asset.teamId, access.user.id, access.role);
   return { ...access, asset };
 }
 export async function videoAccess(id: string, write = false) {
   const asset = await prisma.promptVideo.findUnique({ where: { id } });
   if (!asset) throw new HttpError(404, 'Video not found.');
   const access = await workspaceAccess(asset.workspaceId, write);
+  await assertTeamAssetVisible(asset.workspaceId, asset.teamId, access.user.id, access.role);
   return { ...access, asset };
 }
 export async function visualAccess(id: string, write = false) {

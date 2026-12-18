@@ -73,9 +73,9 @@ export async function POST(request: Request) {
       const tokenHash = hashOpaqueToken(bearer);
       const token = await prisma.captureToken.findUnique({
         where: { tokenHash },
-        include: { workspace: true, user: { select: { id: true, email: true } } },
+        include: { workspace: true, user: { select: { id: true, email: true, disabledAt: true } } },
       });
-      if (!token || token.revokedAt || (token.expiresAt && token.expiresAt <= new Date())) {
+      if (!token || token.revokedAt || token.user.disabledAt || (token.expiresAt && token.expiresAt <= new Date())) {
         throw new HttpError(401, 'Capture token is invalid, expired, or revoked.');
       }
       const member = await prisma.workspaceMember.findUnique({

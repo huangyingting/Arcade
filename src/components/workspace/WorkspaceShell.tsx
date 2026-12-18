@@ -86,7 +86,12 @@ export function WorkspaceShell({ workspaceSlug, children }: { workspaceSlug: str
           <Link className="nav-link" href={`${base}/archive`}><Archive size={15} />{t.archive}</Link>
           <Link className="nav-link" href={`${base}/trash`}><Trash2 size={15} />{t.trash}</Link>
           <Link className="nav-link" href={`${base}/settings/general`}><Settings size={15} />{t.settings}</Link>
-          {user?.role === 'Admin' && <Link className="nav-link" href="/admin/invitations"><KeyRound size={15} />{t.invitations}</Link>}
+          {user?.role === 'Admin' && (
+            <>
+              <Link className="nav-link" href="/admin/invitations"><KeyRound size={15} />{t.invitations}</Link>
+              <Link className="nav-link" href="/admin/users"><Users size={15} />Platform accounts</Link>
+            </>
+          )}
           <div className="!mt-5 flex items-center justify-between border-t border-slate-700/60 px-3 pt-5">
             <div className="min-w-0"><p className="truncate text-xs font-medium">{user?.name || 'Account'}</p><p className="mt-1 truncate text-[10px] text-slate-400">{user?.email}</p></div>
             <button aria-label={t.signOut} className="ml-2 rounded p-2 text-slate-400 hover:text-white" onClick={async () => {
