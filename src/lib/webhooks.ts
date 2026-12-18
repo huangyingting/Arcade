@@ -23,7 +23,7 @@ export function validateWebhookUrl(raw: string): URL {
   } catch {
     throw new HttpError(400, 'Enter a valid webhook URL.');
   }
-  const allowLoopback = process.env.ARCADE_ALLOW_LOOPBACK_WEBHOOKS === '1' && ['127.0.0.1', 'localhost'].includes(url.hostname);
+  const allowLoopback = process.env.SHOWREEL_ALLOW_LOOPBACK_WEBHOOKS === '1' && ['127.0.0.1', 'localhost'].includes(url.hostname);
   if (!allowLoopback) {
     if (url.protocol !== 'https:') throw new HttpError(400, 'Webhooks require an HTTPS URL.');
     if (url.username || url.password) throw new HttpError(400, 'Webhook URLs must not contain credentials.');
@@ -43,9 +43,9 @@ export function formatWebhookPayload(
       ? data.summary
       : `${eventType} in ${workspaceName}: ${JSON.stringify(data).slice(0, 300)}`;
     return {
-      text: `[Arcade Studio] ${summary}`,
+      text: `[Showreel] ${summary}`,
       blocks: [
-        { type: 'header', text: { type: 'plain_text', text: `Arcade Studio · ${eventType}` } },
+        { type: 'header', text: { type: 'plain_text', text: `Showreel · ${eventType}` } },
         { type: 'section', text: { type: 'mrkdwn', text: `*Workspace:* ${workspaceName}\n${summary}` } },
         { type: 'context', elements: [{ type: 'mrkdwn', text: `Recorded at ${timestamp}` }] },
       ],
@@ -58,7 +58,7 @@ export function formatWebhookPayload(
     return {
       msg_type: 'interactive',
       card: {
-        header: { title: { tag: 'plain_text', content: `Arcade Studio · ${eventType}` }, template: 'orange' },
+        header: { title: { tag: 'plain_text', content: `Showreel · ${eventType}` }, template: 'orange' },
         elements: [
           { tag: 'markdown', content: `**Workspace:** ${workspaceName}\n${summary}\n\n\`${timestamp}\`` },
         ],
@@ -76,7 +76,7 @@ export function formatWebhookPayload(
         company: String(data.company || ''),
         jobtitle: String(data.role || ''),
         hs_lead_status: 'NEW',
-        arcade_source_flow: String(data.flowTitle || ''),
+        showreel_source_flow: String(data.flowTitle || ''),
       },
     };
   }
@@ -85,7 +85,7 @@ export function formatWebhookPayload(
 
 async function postPinnedWebhook(rawUrl: string, bodyString: string, signature: string, eventType: string) {
   const parsed = validateWebhookUrl(rawUrl);
-  const allowLoopback = process.env.ARCADE_ALLOW_LOOPBACK_WEBHOOKS === '1' && ['127.0.0.1', 'localhost'].includes(parsed.hostname);
+  const allowLoopback = process.env.SHOWREEL_ALLOW_LOOPBACK_WEBHOOKS === '1' && ['127.0.0.1', 'localhost'].includes(parsed.hostname);
   const pinned = allowLoopback
     ? { url: parsed, address: { address: '127.0.0.1', family: 4 } }
     : await resolvePublicUrl(rawUrl);
@@ -105,9 +105,9 @@ async function postPinnedWebhook(rawUrl: string, bodyString: string, signature: 
         headers: {
           'Content-Type': 'application/json',
           'Content-Length': String(payloadBuf.byteLength),
-          'User-Agent': 'ArcadeStudio-Webhook/1.0',
-          'X-Arcade-Event': eventType,
-          'X-Arcade-Signature': `sha256=${signature}`,
+          'User-Agent': 'Showreel-Webhook/1.0',
+          'X-Showreel-Event': eventType,
+          'X-Showreel-Signature': `sha256=${signature}`,
         },
       },
       (res) => {

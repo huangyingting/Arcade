@@ -6,7 +6,7 @@ import { ProductionError } from './errors';
 import { getS3Config, S3StorageDriver } from './s3-driver';
 
 // Callers must authorize membership/publication access before entering this scope.
-// Assets are private: ARCADE_STORAGE_DIR/<workspaceId>/<kind>/<UUID>.<ext> (or S3 object key).
+// Assets are private: SHOWREEL_STORAGE_DIR/<workspaceId>/<kind>/<UUID>.<ext> (or S3 object key).
 export type AssetKind = 'captures' | 'audio' | 'exports' | 'files';
 export interface StorageDriver {
   write(workspaceId: string, kind: AssetKind, filename: string, buffer: Uint8Array): Promise<void>;
@@ -23,7 +23,7 @@ function activeS3Driver(): S3StorageDriver | null {
 }
 
 export function storageBackendMode(): 'local' | 's3' {
-  return process.env.ARCADE_STORAGE_BACKEND === 's3' ? 's3' : 'local';
+  return process.env.SHOWREEL_STORAGE_BACKEND === 's3' ? 's3' : 'local';
 }
 
 export function currentWorkspaceId(): string {
@@ -42,10 +42,10 @@ export function withWorkspaceStorage<T>(workspaceId: string, callback: () => T):
 }
 
 export function storageRoot(): string {
-  const root = path.resolve(process.env.ARCADE_STORAGE_DIR || './storage');
+  const root = path.resolve(process.env.SHOWREEL_STORAGE_DIR || './storage');
   const publicRoot = path.resolve(process.cwd(), 'public');
   if (root === publicRoot || root.startsWith(`${publicRoot}${path.sep}`)) {
-    throw new ProductionError('ARCADE_STORAGE_DIR must be outside public/.', 'INVALID_STORAGE_CONFIG', 503);
+    throw new ProductionError('SHOWREEL_STORAGE_DIR must be outside public/.', 'INVALID_STORAGE_CONFIG', 503);
   }
   return root;
 }

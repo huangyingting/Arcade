@@ -13,9 +13,9 @@ let temp: string;
 let db: PrismaClient;
 let env: NodeJS.ProcessEnv;
 before(async () => {
-  temp = await mkdtemp(path.join(tmpdir(), 'arcade-upgrade-'));
+  temp = await mkdtemp(path.join(tmpdir(), 'showreel-upgrade-'));
   const url = `file:${path.join(temp, 'legacy.db')}`;
-  env = { ...process.env, DATABASE_URL: url, PRISMA_SCHEMA_PATH: 'prisma/schema.prisma', ARCADE_STORAGE_DIR: path.join(temp, 'storage') };
+  env = { ...process.env, DATABASE_URL: url, PRISMA_SCHEMA_PATH: 'prisma/schema.prisma', SHOWREEL_STORAGE_DIR: path.join(temp, 'storage') };
   db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url }) });
   const current = await readFile('prisma/migrations/sqlite/20260720000000_initial/migration.sql', 'utf8');
   const legacy = current

@@ -145,14 +145,14 @@ export const UI_DICTIONARY: Record<SupportedUiLang, UiLabels> = {
 
 export function getSavedUiLang(): SupportedUiLang {
   if (typeof window === 'undefined') return 'en';
-  const saved = window.localStorage.getItem('arcade_ui_lang');
+  const saved = window.localStorage.getItem('showreel_ui_lang');
   return UI_LANGUAGES.find((lang) => lang.code === saved)?.code || 'en';
 }
 
 export function setSavedUiLang(lang: SupportedUiLang) {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem('arcade_ui_lang', lang);
-  window.dispatchEvent(new CustomEvent('arcade-lang-change', { detail: lang }));
+  window.localStorage.setItem('showreel_ui_lang', lang);
+  window.dispatchEvent(new CustomEvent('showreel-lang-change', { detail: lang }));
 }
 
 export function useI18n() {
@@ -164,12 +164,12 @@ export function useI18n() {
       if (detail && detail in UI_DICTIONARY) setLangState(detail);
     };
     const onStorage = (event: StorageEvent) => {
-      if (event.key === 'arcade_ui_lang') setLangState(getSavedUiLang());
+      if (event.key === 'showreel_ui_lang') setLangState(getSavedUiLang());
     };
-    window.addEventListener('arcade-lang-change', onCustom);
+    window.addEventListener('showreel-lang-change', onCustom);
     window.addEventListener('storage', onStorage);
     return () => {
-      window.removeEventListener('arcade-lang-change', onCustom);
+      window.removeEventListener('showreel-lang-change', onCustom);
       window.removeEventListener('storage', onStorage);
     };
   }, []);

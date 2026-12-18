@@ -45,7 +45,7 @@ export default function InvitationPage({ params }: { params: Promise<{ token: st
   }
   return <main className="auth-layout">
     <section className="auth-story [&_.page-title]:text-white [&_.page-intro]:text-slate-300 [&_.eyebrow]:text-orange-300">
-      <Link href="/" className="text-2xl font-bold">Arcade.</Link>
+      <Link href="/" className="text-2xl font-bold">Showreel.</Link>
       <div className="py-16"><p className="eyebrow">01 / You’re invited</p><h1 className="page-title mt-5">Your next story<br />starts here.</h1><p className="page-intro mt-6">Create your account, then bring your product into focus.</p></div>
     </section>
     <section className="auth-card">

@@ -83,7 +83,7 @@ export default function AdminUsersPage() {
     <main className="page-wrap">
       <header className="mb-10 flex flex-wrap items-end justify-between gap-5">
         <div>
-          <Link href="/" className="text-2xl font-bold tracking-tight">Arcade.</Link>
+          <Link href="/" className="text-2xl font-bold tracking-tight">Showreel.</Link>
           <p className="eyebrow mt-10">00 / Platform administration</p>
           <h1 className="page-title mt-3">Platform accounts.</h1>
           <p className="page-intro mt-4">Promote backup platform administrators or suspend departed accounts to immediately revoke sessions and capture tokens.</p>

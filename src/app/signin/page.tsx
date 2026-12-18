@@ -55,7 +55,7 @@ function SignInForm() {
   return (
     <main className="auth-layout">
       <section className="auth-story [&_.page-title]:text-white [&_.page-intro]:text-slate-300 [&_.eyebrow]:text-orange-300">
-        <Link href="/" className="text-2xl font-bold tracking-tight">Arcade<span className="text-orange-600">.</span></Link>
+        <Link href="/" className="text-2xl font-bold tracking-tight">Showreel<span className="text-orange-600">.</span></Link>
         <div className="my-auto py-16">
           <p className="eyebrow">01 / Your working studio</p>
           <h1 className="page-title mt-5">Show the product.<br />Tell the story.</h1>
@@ -64,7 +64,7 @@ function SignInForm() {
         <p className="text-sm text-slate-500">Your work. Your team. One workspace.</p>
       </section>
       <section className="auth-card">
-        <Link href="/" className="inline-block text-xl font-bold lg:hidden">Arcade.</Link>
+        <Link href="/" className="inline-block text-xl font-bold lg:hidden">Showreel.</Link>
         <p className="eyebrow">Welcome back</p>
         <h2 className="mt-3 text-3xl font-semibold tracking-tight">Sign in</h2>
         <p className="mt-3 text-sm text-slate-500">Use the account associated with your invitation.</p>

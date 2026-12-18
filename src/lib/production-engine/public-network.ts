@@ -87,7 +87,7 @@ export async function fetchPublicResource(rawUrl: string, budget: NetworkBudget,
         if (options.all) callback(null, [address]);
         else callback(null, address.address, address.family);
       },
-      headers: { 'User-Agent': 'ArcadeCapture/1.0', Accept: '*/*', 'Accept-Encoding': 'identity' },
+      headers: { 'User-Agent': 'ShowreelCapture/1.0', Accept: '*/*', 'Accept-Encoding': 'identity' },
     }, (response) => {
       const status = response.statusCode || 502;
       if (status >= 300 && status <= 399 && response.headers.location) {

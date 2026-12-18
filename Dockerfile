@@ -24,7 +24,7 @@ ENV NODE_ENV=production
 ENV PRISMA_SCHEMA_PATH=${PRISMA_SCHEMA_PATH}
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
-ENV ARCADE_STORAGE_DIR=/var/lib/arcade/storage
+ENV SHOWREEL_STORAGE_DIR=/var/lib/showreel/storage
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -48,14 +48,14 @@ COPY --from=builder /app/src ./src
 COPY --from=builder /app/docker-entrypoint.sh ./docker-entrypoint.sh
 
 RUN chmod +x /app/docker-entrypoint.sh \
-    && groupadd --system --gid 1001 arcade \
-    && useradd --system --uid 1001 --gid arcade arcade \
-    && mkdir -p /var/lib/arcade/storage /app/prisma \
-    && chown -R arcade:arcade /var/lib/arcade /app /ms-playwright
+    && groupadd --system --gid 1001 showreel \
+    && useradd --system --uid 1001 --gid showreel showreel \
+    && mkdir -p /var/lib/showreel/storage /app/prisma \
+    && chown -R showreel:showreel /var/lib/showreel /app /ms-playwright
 
-USER arcade
+USER showreel
 EXPOSE 3000
-VOLUME ["/var/lib/arcade"]
+VOLUME ["/var/lib/showreel"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
   CMD curl -fsS http://127.0.0.1:3000/api/health || exit 1

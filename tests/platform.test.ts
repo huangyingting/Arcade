@@ -57,7 +57,7 @@ function getCookie(response: Response, prefix: string) {
 
 describe('Issues #1-#10 power-user platform contract', { concurrency: false, timeout: 300000 }, () => {
   before(async () => {
-    temp = await mkdtemp(path.join(tmpdir(), 'arcade-platform-'));
+    temp = await mkdtemp(path.join(tmpdir(), 'showreel-platform-'));
     const listener = createServer();
     await new Promise<void>((resolve) => listener.listen(0, '127.0.0.1', resolve));
     const port = (listener.address() as { port: number }).port;
@@ -72,8 +72,8 @@ describe('Issues #1-#10 power-user platform contract', { concurrency: false, tim
       DATABASE_URL: dbUrl,
       NEXTAUTH_URL: base,
       NEXTAUTH_SECRET: randomBytes(48).toString('base64url'),
-      ARCADE_STORAGE_DIR: storageDir,
-      ARCADE_ALLOW_LOOPBACK_WEBHOOKS: '1',
+      SHOWREEL_STORAGE_DIR: storageDir,
+      SHOWREEL_ALLOW_LOOPBACK_WEBHOOKS: '1',
       AZURE_OPENAI_ENDPOINT: '',
       AZURE_OPENAI_API_KEY: '',
       AZURE_OPENAI_DEPLOYMENT: '',
@@ -325,7 +325,7 @@ describe('Issues #1-#10 power-user platform contract', { concurrency: false, tim
     // Correct password & domain issues signed access cookie & unlocks flow!
     const unlocked = await call('/api/public/access', 'POST', { assetType: 'FLOW', shareId, password: 'demo-secret-99', email: 'buyer@acme.com' });
     assert.equal(unlocked.response.status, 200);
-    const shareCookie = getCookie(unlocked.response, 'arcade-share-access=');
+    const shareCookie = getCookie(unlocked.response, 'showreel-share-access=');
     assert.ok(shareCookie);
     const openFlow = await call<{ flow?: { name: string } }>(`/api/public/flows/${shareId}`, 'GET', undefined, shareCookie);
     assert.equal(openFlow.response.status, 200);
@@ -348,8 +348,8 @@ describe('Issues #1-#10 power-user platform contract', { concurrency: false, tim
       req.on('data', (c) => chunks.push(c));
       req.on('end', () => {
         received.push({
-          event: String(req.headers['x-arcade-event'] || ''),
-          sig: String(req.headers['x-arcade-signature'] || ''),
+          event: String(req.headers['x-showreel-event'] || ''),
+          sig: String(req.headers['x-showreel-signature'] || ''),
           body: Buffer.concat(chunks).toString('utf8'),
         });
         res.writeHead(200); res.end('ok');
@@ -379,7 +379,7 @@ describe('Issues #1-#10 power-user platform contract', { concurrency: false, tim
       // Record Flow + Video viewer analytics
       const v1 = await call('/api/analytics', 'POST', { assetType: 'FLOW', assetId: shareId, eventType: 'VIEW', stepIndex: 0, durationMs: 0 });
       assert.equal(v1.response.status, 200);
-      const visitorCookie = getCookie(v1.response, 'arcade-visitor=');
+      const visitorCookie = getCookie(v1.response, 'showreel-visitor=');
       await call('/api/analytics', 'POST', { assetType: 'FLOW', assetId: shareId, eventType: 'STEP_VIEW', stepIndex: 0, durationMs: 3200 }, visitorCookie);
       await call('/api/analytics', 'POST', { assetType: 'FLOW', assetId: shareId, eventType: 'COMPLETED', stepIndex: 1, durationMs: 2100 }, visitorCookie);
       const vVid = await call('/api/analytics', 'POST', { assetType: 'VIDEO', assetId: videoShareId, eventType: 'VIEW', durationMs: 0 }, visitorCookie);
@@ -459,7 +459,7 @@ describe('Issues #1-#10 power-user platform contract', { concurrency: false, tim
     // 4. Chrome Recorder Extension Capture Token + Authenticated Recording Ingestion
     const issued = await call<{ token: { id: string }; rawToken: string }>('/api/capture-tokens', 'POST', { workspaceSlug, name: 'Test Chrome Extension' }, adminCookie);
     assert.equal(issued.response.status, 201);
-    assert.match(issued.data.rawToken, /^arc_cap_/);
+    assert.match(issued.data.rawToken, /^shr_cap_/);
 
     const ingested = await call<{ ok: boolean; flowId: string; stepsCount: number }>(
       '/api/flows/ingest-recording',

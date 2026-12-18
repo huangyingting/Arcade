@@ -8,7 +8,7 @@ function esc(value: string) {
 
 export const GET = api<{ params: Promise<{ type: string; id: string }> }>(async (_request, { params }) => {
   const { type, id } = await params;
-  let badge = 'ARCADE STUDIO';
+  let badge = 'SHOWREEL';
   let title = '';
   let subtitle = '';
   let restricted = false;
@@ -26,7 +26,7 @@ export const GET = api<{ params: Promise<{ type: string; id: string }> }>(async 
     restricted = Boolean(settings.passwordHash || settings.allowedDomains?.length);
     badge = `LAUNCH FILM · ${video.durationSec}S · ${video.aspectRatio}`;
     title = video.name;
-    subtitle = restricted ? 'Protected shared launch film' : 'Watch the narrated product film on Arcade Studio.';
+    subtitle = restricted ? 'Protected shared launch film' : 'Watch the narrated product film on Showreel.';
   } else if (type === 'collection') {
     const col = await publishedCollection(id);
     const settings = parseShareSettings(col.shareSettingsJson);
@@ -50,7 +50,7 @@ export const GET = api<{ params: Promise<{ type: string; id: string }> }>(async 
   <text x="88" y="250" font-family="system-ui, -apple-system, sans-serif" font-size="60" font-weight="600" fill="#171e16">${safeTitle}</text>
   <text x="88" y="325" font-family="system-ui, -apple-system, sans-serif" font-size="26" fill="#525a4d">${safeSub}</text>
   <line x1="88" y1="470" x2="1112" y2="470" stroke="#d5d3c6" stroke-width="2"/>
-  <text x="88" y="528" font-family="system-ui, -apple-system, sans-serif" font-size="28" font-weight="700" fill="#171e16">a/ arcade studio</text>
+  <text x="88" y="528" font-family="system-ui, -apple-system, sans-serif" font-size="28" font-weight="700" fill="#171e16">s/ showreel</text>
   <rect x="935" y="494" width="177" height="46" rx="23" fill="#b95030"/>
   <text x="1023" y="524" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" font-weight="600" fill="#ffffff">Open story →</text>
 </svg>`;

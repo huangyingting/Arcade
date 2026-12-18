@@ -25,7 +25,7 @@ import { sceneLayout, type SceneArchetype } from '../src/lib/production-engine/s
 
 const root = path.resolve('tests', `.engine-storage-${randomUUID()}`);
 const originalFetch = globalThis.fetch;
-const envNames = ['ARCADE_STORAGE_DIR', 'AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_API_KEY',
+const envNames = ['SHOWREEL_STORAGE_DIR', 'AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_API_KEY',
   'AZURE_OPENAI_DEPLOYMENT', 'AZURE_SPEECH_KEY', 'AZURE_SPEECH_REGION', 'AZURE_SPEECH_VOICE'];
 const originalEnv = Object.fromEntries(envNames.map((key) => [key, process.env[key]]));
 const scoped = <T>(callback: () => T) => withWorkspaceStorage('workspace-a', callback);
@@ -33,8 +33,8 @@ const hasCode = (code: string, status?: number) => (error: unknown) =>
   error instanceof ProductionError && error.code === code && (status === undefined || error.status === status);
 
 before(async () => {
-  process.env.ARCADE_STORAGE_DIR = root;
-  for (const key of envNames.filter((key) => key !== 'ARCADE_STORAGE_DIR')) delete process.env[key];
+  process.env.SHOWREEL_STORAGE_DIR = root;
+  for (const key of envNames.filter((key) => key !== 'SHOWREEL_STORAGE_DIR')) delete process.env[key];
   await fs.mkdir(root, { recursive: true });
 });
 after(async () => {
@@ -67,9 +67,9 @@ test('private storage is scoped, isolated, nonpublic, and rejects traversal or l
     await assert.rejects(resolveAssetPath(`/api/media/workspace-a/files/${linkedName}`), hasCode('UNSAFE_ASSET', 403));
     await assert.rejects(writeAsset('files', Buffer.from('<svg/>'), 'svg'), hasCode('INVALID_ASSET'));
   });
-  process.env.ARCADE_STORAGE_DIR = 'public/uploads/private';
+  process.env.SHOWREEL_STORAGE_DIR = 'public/uploads/private';
   assert.throws(storageRoot, hasCode('INVALID_STORAGE_CONFIG', 503));
-  process.env.ARCADE_STORAGE_DIR = root;
+  process.env.SHOWREEL_STORAGE_DIR = root;
 });
 
 test('network policy denies internal, special-use, credential, local-file and nonstandard-port URLs', async () => {
@@ -497,7 +497,7 @@ test('CJK rendering, BGM ducking, PII blur masks, visual layouts, ZIP bundling a
     const port = (server.address() as { port: number }).port;
     const driver = new S3StorageDriver({
       endpoint: `http://127.0.0.1:${port}`,
-      bucket: 'arcade-private',
+      bucket: 'showreel-private',
       region: 'auto',
       accessKeyId: 'test-key',
       secretAccessKey: 'test-secret-key',

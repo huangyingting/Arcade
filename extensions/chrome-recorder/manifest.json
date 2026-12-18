@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Arcade Studio Interactive Recorder",
+  "name": "Showreel Interactive Recorder",
   "version": "0.1.0",
-  "description": "Record real clicks and screenshots from authenticated web applications directly into your Arcade Studio workspace.",
+  "description": "Record real clicks and screenshots from authenticated web applications directly into your Showreel workspace.",
   "permissions": [
     "activeTab",
     "tabs",
@@ -15,7 +15,7 @@
     "https://*/*"
   ],
   "action": {
-    "default_title": "Arcade Studio Recorder",
+    "default_title": "Showreel Recorder",
     "default_popup": "popup.html"
   },
   "background": {

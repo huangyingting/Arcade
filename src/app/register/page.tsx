@@ -50,7 +50,7 @@ export default function RegisterPage() {
   return (
     <main className="auth-layout">
       <section className="auth-story [&_.page-title]:text-white [&_.page-intro]:text-slate-300 [&_.eyebrow]:text-orange-300">
-        <Link href="/" className="text-2xl font-bold">Arcade.</Link>
+        <Link href="/" className="text-2xl font-bold">Showreel.</Link>
         <div className="py-16">
           <p className="eyebrow">01 / Account access</p>
           <h1 className="page-title mt-5">Good work starts<br />with intention.</h1>
@@ -87,7 +87,7 @@ export default function RegisterPage() {
             <p className="mt-5 text-slate-600">To create an account, open the one-time invitation link supplied by your platform administrator.</p>
             <p className="mt-4 text-sm text-slate-500">If your invitation has expired or was already used, ask the sender for a new link.</p>
             <Link href="/auth" className="btn-primary mt-8">Already have an account? Sign in →</Link>
-            <Link href="/" className="btn-quiet mt-3">Back to Arcade</Link>
+            <Link href="/" className="btn-quiet mt-3">Back to Showreel</Link>
           </>
         )}
       </section>

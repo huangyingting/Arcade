@@ -12,8 +12,8 @@ import { withWorkspaceStorage, resolveAssetPath } from '../src/lib/production-en
 async function main() {
   const url = process.argv[2];
   if (!url) throw new Error('Provide a public website URL you have permission to capture: npm run test:providers -- https://your-site.example');
-  const temp = await mkdtemp(path.join(tmpdir(), 'arcade-live-'));
-  process.env.ARCADE_STORAGE_DIR = temp;
+  const temp = await mkdtemp(path.join(tmpdir(), 'showreel-live-'));
+  process.env.SHOWREEL_STORAGE_DIR = temp;
   try {
     await withWorkspaceStorage(`validation-${randomUUID()}`, async () => {
       const crawl = await crawlAndCaptureWebsite(url);

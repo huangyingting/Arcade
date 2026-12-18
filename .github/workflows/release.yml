@@ -24,7 +24,7 @@ permissions:
   packages: write
 
 concurrency:
-  group: arcade-release-${{ github.event_name }}-${{ github.ref_name }}
+  group: showreel-release-${{ github.event_name }}-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -116,7 +116,7 @@ jobs:
             echo "Creating release tag ${NEXT_TAG} on tested main commit ${HEAD_SHA}"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag -a "${NEXT_TAG}" "${HEAD_SHA}" -m "Arcade Studio ${NEXT_TAG}"
+            git tag -a "${NEXT_TAG}" "${HEAD_SHA}" -m "Showreel ${NEXT_TAG}"
             git push origin "${NEXT_TAG}"
 
             echo "should_release=true" >> "$GITHUB_OUTPUT"
@@ -171,8 +171,8 @@ jobs:
       - name: Upload extension ZIP artifact
         uses: actions/upload-artifact@v4
         with:
-          name: arcade-chrome-recorder-${{ needs.prepare.outputs.version }}
-          path: dist/arcade-chrome-recorder.zip
+          name: showreel-chrome-recorder-${{ needs.prepare.outputs.version }}
+          path: dist/showreel-chrome-recorder.zip
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -211,9 +211,9 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           if gh release view "${VERSION}" >/dev/null 2>&1; then
-            gh release upload "${VERSION}" dist/arcade-chrome-recorder.zip --clobber
+            gh release upload "${VERSION}" dist/showreel-chrome-recorder.zip --clobber
           else
-            gh release create "${VERSION}" dist/arcade-chrome-recorder.zip \
-              --title "Arcade Studio ${VERSION}" \
+            gh release create "${VERSION}" dist/showreel-chrome-recorder.zip \
+              --title "Showreel ${VERSION}" \
               --generate-notes
           fi

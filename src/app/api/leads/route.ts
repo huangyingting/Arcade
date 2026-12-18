@@ -87,7 +87,7 @@ export const POST = api(async (request) => {
     if (ownerEmail) {
       void trySendEmail({
         to: ownerEmail,
-        subject: `[Arcade Studio] New lead from "${flow.name}"`,
+        subject: `[Showreel] New lead from "${flow.name}"`,
         text: `A viewer submitted their contact details with explicit consent.\n\nEmail: ${email}\nName: ${fullName || 'Not provided'}\nCompany: ${company || 'Not provided'}\nWalkthrough: ${flow.name}\nProgress: Step ${stepIndex + 1} of ${steps.length}`,
       });
     }

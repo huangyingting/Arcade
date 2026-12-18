@@ -67,7 +67,7 @@ export function WorkspaceShell({ workspaceSlug, children }: { workspaceSlug: str
     <div className="flex min-h-screen bg-[#f5f4ec]">
       <aside className={`${open ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-40 w-64 flex-col bg-slate-900 px-4 py-6 text-white md:flex`}>
         <div className="flex items-center justify-between px-3">
-          <Link href={base} className="brand-mark"><span className="brand-symbol">a/</span>arcade<span className="ml-1 font-mono text-[9px] font-normal uppercase tracking-widest text-slate-400">studio</span></Link>
+          <Link href={base} className="brand-mark"><span className="brand-symbol">s/</span>showreel<span className="ml-1 font-mono text-[9px] font-normal uppercase tracking-widest text-slate-400">studio</span></Link>
           <button aria-label="Close navigation" className="p-2 md:hidden" onClick={() => setOpen(false)}><X size={18} /></button>
         </div>
         <div className="mt-9 border-b border-slate-700/60 pb-5">
@@ -102,7 +102,7 @@ export function WorkspaceShell({ workspaceSlug, children }: { workspaceSlug: str
       </aside>
       <div className="flex min-w-0 flex-1 flex-col md:ml-64">
         <header className="flex h-16 items-center justify-between gap-3 border-b border-slate-200 px-5 md:px-10">
-          <div className="flex min-w-0 items-center gap-3"><button aria-label="Open navigation" onClick={() => setOpen(true)} className="p-2 md:hidden"><Menu size={18} /></button><span className="eyebrow truncate">{workspace?.name || 'Arcade'} <span className="mx-2 text-slate-300">/</span> {pathname === base ? t.home : pathname.split('/').at(-1)?.replaceAll('-', ' ')}</span></div>
+          <div className="flex min-w-0 items-center gap-3"><button aria-label="Open navigation" onClick={() => setOpen(true)} className="p-2 md:hidden"><Menu size={18} /></button><span className="eyebrow truncate">{workspace?.name || 'Showreel'} <span className="mx-2 text-slate-300">/</span> {pathname === base ? t.home : pathname.split('/').at(-1)?.replaceAll('-', ' ')}</span></div>
           <div className="flex items-center gap-4"><label className="flex items-center gap-2 text-xs text-slate-500"><Globe size={13} /><select aria-label="Navigation language" className="max-w-24 bg-transparent text-xs" value={lang} onChange={(e) => { const next = UI_LANGUAGES.find((l) => l.code === e.target.value)?.code || 'en'; setLang(next); }}>{UI_LANGUAGES.map((l) => <option value={l.code} key={l.code}>{l.nativeName}</option>)}</select></label><Link href={`${base}#create`} className="flex items-center gap-1.5 text-xs font-semibold text-indigo-600">{t.create}<ArrowUpRight size={14} /></Link></div>
         </header>
         {search && <section aria-label="Search" className="border-b border-slate-200 bg-[#fdfcf7] px-5 py-5 md:px-10"><div className="flex items-center gap-3"><Search size={18} /><input autoFocus aria-label="Search projects" className="field" placeholder="Search your demos, videos, visuals and brand kits" value={query} onChange={(e) => setQuery(e.target.value)} /><button aria-label="Close search" onClick={() => setSearch(false)}><X size={18} /></button></div><div className="mt-3 grid gap-2 sm:grid-cols-2">{results.map((r) => <Link href={r.url} className="flex justify-between rounded-lg px-3 py-2 text-sm hover:bg-slate-100" key={r.id}><span>{r.title}</span><span className="eyebrow">{r.type}</span></Link>)}</div>{!results.length && <p className="py-3 text-xs text-slate-500">No matching projects.</p>}</section>}

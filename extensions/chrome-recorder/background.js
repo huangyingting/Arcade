@@ -32,7 +32,7 @@ async function captureStep(tab, clickMeta) {
     });
     updateBadge();
   } catch (error) {
-    console.warn('Arcade capture failed:', error);
+    console.warn('Showreel capture failed:', error);
   }
 }
 
@@ -105,7 +105,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       try {
         const { serverUrl, captureToken } = await chrome.storage.local.get(['serverUrl', 'captureToken']);
         if (!serverUrl || !captureToken) {
-          sendResponse({ ok: false, error: 'Configure your Arcade Server URL and Capture Token first.' });
+          sendResponse({ ok: false, error: 'Configure your Showreel Server URL and Capture Token first.' });
           return;
         }
         if (!state.steps.length) {

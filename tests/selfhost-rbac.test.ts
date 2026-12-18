@@ -51,7 +51,7 @@ function getSessionCookie(response: Response) {
 
 describe('Issues #11-#15 self-host setup wizard & RBAC governance', { concurrency: false, timeout: 300000 }, () => {
   before(async () => {
-    temp = await mkdtemp(path.join(tmpdir(), 'arcade-selfhost-'));
+    temp = await mkdtemp(path.join(tmpdir(), 'showreel-selfhost-'));
     const listener = createServer();
     await new Promise<void>((resolve) => listener.listen(0, '127.0.0.1', resolve));
     const port = (listener.address() as { port: number }).port;
@@ -65,9 +65,9 @@ describe('Issues #11-#15 self-host setup wizard & RBAC governance', { concurrenc
       DATABASE_URL: dbUrl,
       NEXTAUTH_URL: base,
       NEXTAUTH_SECRET: randomBytes(48).toString('base64url'),
-      ARCADE_STORAGE_DIR: path.join(temp, 'storage'),
-      ARCADE_SETUP_TOKEN: setupSecret,
-      ARCADE_ALLOWED_SIGNUP_DOMAINS: 'acme.test',
+      SHOWREEL_STORAGE_DIR: path.join(temp, 'storage'),
+      SHOWREEL_SETUP_TOKEN: setupSecret,
+      SHOWREEL_ALLOWED_SIGNUP_DOMAINS: 'acme.test',
       AZURE_OPENAI_ENDPOINT: '',
       AZURE_OPENAI_API_KEY: '',
       AZURE_OPENAI_DEPLOYMENT: '',

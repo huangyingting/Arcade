@@ -110,7 +110,7 @@ export async function createAccountInvitation(
       throw new AccountAdmissionError(
         409,
         'already_member',
-        'An Arcade account already exists for this email.'
+        'A Showreel account already exists for this email.'
       );
     }
 

@@ -11,14 +11,14 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     const header = JSON.parse(col.headerJson || '{}');
     const ogImage = `/api/public/og/collection/${encodeURIComponent(id)}`;
     return {
-      title: `${header.title || col.name} · Arcade Studio`,
-      description: header.subtitle || 'Curated product stories on Arcade Studio.',
+      title: `${header.title || col.name} · Showreel`,
+      description: header.subtitle || 'Curated product stories on Showreel.',
       robots: settings.noindex ? { index: false, follow: false } : undefined,
       openGraph: { title: header.title || col.name, images: [{ url: ogImage, width: 1200, height: 630 }] },
       twitter: { card: 'summary_large_image', title: header.title || col.name, images: [ogImage] },
     };
   } catch {
-    return { title: 'Shared collection · Arcade Studio', robots: { index: false, follow: false } };
+    return { title: 'Shared collection · Showreel', robots: { index: false, follow: false } };
   }
 }
 

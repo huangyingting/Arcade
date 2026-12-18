@@ -45,7 +45,7 @@ chrome.runtime.sendMessage({ type: 'GET_STATE' }, (state) => {
 document.getElementById('startBtn').addEventListener('click', () => {
   persistConfig();
   if (!serverUrlInput.value.trim() || !tokenInput.value.trim()) {
-    setStatus('Enter both your Arcade Server URL and Capture Token first.', true);
+    setStatus('Enter both your Showreel Server URL and Capture Token first.', true);
     return;
   }
   chrome.runtime.sendMessage({ type: 'START_RECORDING', name: nameInput.value.trim() }, (res) => {
@@ -72,7 +72,7 @@ document.getElementById('discardBtn').addEventListener('click', () => {
 
 document.getElementById('finishBtn').addEventListener('click', () => {
   persistConfig();
-  setStatus('Uploading captured screenshots to Arcade Studio…');
+  setStatus('Uploading captured screenshots to Showreel…');
   chrome.runtime.sendMessage({ type: 'FINISH_AND_UPLOAD', name: nameInput.value.trim() }, (res) => {
     if (!res?.ok) setStatus(res?.error || 'Upload failed.', true);
     else {

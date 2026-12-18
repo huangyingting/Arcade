@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Arcade Studio — Product stories, considered.',
+  title: 'Showreel — Product stories, considered.',
   description:
-    'Compose interactive walkthroughs, launch films and campaign visuals in one private, invite-only workspace.',
+    'Compose interactive walkthroughs, launch films and campaign visuals in one private, self-hosted studio.',
 };
 
 export default function RootLayout({
