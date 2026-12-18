@@ -91,7 +91,11 @@ jobs:
               LOG_TEXT="$(git log --format='%s%n%b' "${LAST_TAG}..HEAD")"
               BUMP="patch"
               if echo "${LOG_TEXT}" | grep -Eq 'BREAKING CHANGE:|^[a-z]+(\([^)]+\))?!:'; then
-                BUMP="major"
+                if [[ "${MAJOR}" -eq 0 ]]; then
+                  BUMP="minor"
+                else
+                  BUMP="major"
+                fi
               elif echo "${LOG_TEXT}" | grep -Eq '^feat(\([^)]+\))?:'; then
                 BUMP="minor"
               fi

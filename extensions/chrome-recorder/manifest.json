@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Arcade Studio Interactive Recorder",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Record real clicks and screenshots from authenticated web applications directly into your Arcade Studio workspace.",
   "permissions": [
     "activeTab",
