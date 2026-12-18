@@ -16,7 +16,7 @@ When you deploy Showreel on a fresh empty database, visit **`/setup`** (or click
    - On `localhost` / `127.0.0.1`, setup opens immediately.
    - On public HTTPS domains (or whenever `SHOWREEL_SETUP_TOKEN` is set), enter the **Setup Token** from your environment or server startup log to prevent unauthorized hijack.
 2. **Step 2 — First Workspace & Language**: Name your first workspace and pick your default studio language (`English`, `简体中文`, `日本語`, or `한국어`).
-3. **Step 3 — Deployment Readiness**: Review live status for database, private storage (Local Disk or S3/R2), Azure OpenAI, Azure Speech, Google OAuth, and email delivery, then click **Complete setup & enter studio**.
+3. **Step 3 — Deployment Readiness**: Review live status for database, private storage (Local Disk or S3/R2), LLM & Vision AI (OpenAI-compatible or Azure OpenAI), Neural Speech TTS, Whisper Speech-to-Text, Google OAuth, and email delivery, then click **Complete setup & enter studio**.
 
 Once the first administrator is created, `/setup` locks permanently (`HTTP 410`). Operators can still provision or promote administrators via CLI (`npm run bootstrap:admin`).
 
@@ -28,7 +28,8 @@ After signing in, your **Workspace Dashboard** gives you a single place to creat
 
 ![Showreel Workspace Dashboard](images/03-workspace-dashboard.png)
 
-- **Create Panel**: Switch tabs between **Interactive demo**, **Launch video**, **Campaign visuals**, and **Collection**. Assign new demos/videos to a **Brand Kit** and **Team Library** right at creation time.
+- **Quick Start Guide Checklist**: New workspaces display a live 4-step **Quick start guide** (Brand Kit → First Project → Chrome Recorder / Brand Knowledge → Publish & Share) that tracks progress automatically and can be hidden or reopened anytime.
+- **Create Panel**: Switch tabs between **Interactive demo**, **Launch video** (choosing either **AI storyboard** or **Manual 3-scene storyboard** with no LLM required), **Campaign visuals**, and **Collection**. Assign new demos/videos to a **Brand Kit** and **Team Library** right at creation time.
 - **Full Filterable Library**: Filter projects by format, status (`Published`, `Draft`, `Templates`), team, or name/tag search, and sort by recently updated, name, or view count with automatic pagination.
 - **Card Quick Actions**: Every project card lets editors **Duplicate** (or **Use template**), toggle **Template** status, **Copy share link** (when published), **Archive**, or **Move to trash**.
 - **Teams & Private Visibility**: Create teams under the left rail. Workspace `OWNER`/`ADMIN`s can switch any custom team between **Workspace-wide (`WORKSPACE`)** and **Team-only private (`TEAM_ONLY`)**—restricting sensitive drafts strictly to explicit team members and workspace admins.
@@ -54,6 +55,8 @@ Open any interactive demo to enter the **Flow Studio**:
   - Pick **Hotspot**, **Callout**, or **PII Blur Mask** from the canvas toolbar, click to place, click any overlay to select, drag to reposition, drag the bottom-right corner handle on blur/highlight masks to resize, nudge with Arrow keys, or press `Delete` to remove.
   - Press **`Ctrl+V` / `Cmd+V`** to paste a screenshot straight from your clipboard, or drag-and-drop image/MP4 files directly onto the canvas. Drag step thumbnails in the left Story rail to reorder or click **Duplicate step**.
   - Click **Preview** in the studio header to test hotspots, branching, `{{variables}}`, and lead forms live before publishing, **Guide** to launch the interactive Coachmark tour, **`?`** for keyboard shortcuts, or **Share / QR** for direct links, `?autoplay=1` URLs, `<iframe>` embed snippets, and a locally generated SVG QR code.
+
+![Showreel Interactive Guided Coachmark Mode](images/11-guided-coachmark-tour.png)
 - **Hotspot & Chapter Branching**: Configure hotspots to advance to the next step, jump to a specific branch step, or open an external URL. Add multi-button CTA chapters for role-based branching.
 - **AI Copywriting, Vision Redaction & Video Transcription**:
   - Click **Vision copy** on any screenshot step to inspect the actual pixels with a multimodal Vision model and draft grounded step titles, tooltips, callouts, and voiceover scripts (respecting Workspace Brand Knowledge).
@@ -107,7 +110,9 @@ Compose multi-channel launch graphics from one consistent direction:
 
 - Share `/share/<shareId>` directly; every shared Flow, Video, and Collection generates dynamic **OpenGraph / Twitter preview cards** (`/api/public/og/...`) for Slack, WeChat, Feishu, and LinkedIn.
 - Viewers can navigate via hotspots, Next/Previous buttons, keyboard arrows (`←` / `→`), the collapsible **Outline** menu, **Autoplay** (`?autoplay=1`, advancing smoothly on step duration or voiceover completion), or **Fullscreen**. Clicking outside an active hotspot pulses the target hotspot with a subtle hint so viewers never get lost.
-- Embed cleanly into documentation or marketing sites with **`?embed=1`** (hides page chrome and emits `showreel:resize` `postMessage` height updates) and optional step anchors (`?step=2`).
+- Embed cleanly into documentation or marketing sites with **`?embed=1`** (hides page chrome and emits `showreel:resize` `postMessage` height updates), optional step anchors (`?step=2`), and **`?autoplay=1`**. Open the **Share / QR** dialog from Flow Studio or Launch Video Studio to personalize `{{variable}}` links, copy responsive `<iframe>` snippets, and scan or download a zero-dependency local SVG QR code:
+
+![Showreel Share, Embed and Local QR Code Modal](images/12-share-embed-qr-modal.png)
 - Configure **Access controls** under the **Share** tab of Flows, Videos, and Collections:
   - **Password protection** (sets a signed HttpOnly viewer cookie; protects media, analytics, and lead forms until unlocked),
   - **Approved email domains** (e.g., `acme.com, partner.org`),
