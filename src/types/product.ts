@@ -12,4 +12,18 @@ export type WorkspaceData = {
   folders?: { id: string; name: string; teamId: string | null }[];
   notifications: { id: string; isRead: boolean }[];
 };
-export type Capabilities = { ai: boolean; speech: boolean; email: boolean; billing: boolean; integrations: boolean };
+export type Capabilities = {
+  ai: boolean;
+  aiProvider?: string | null;
+  aiModel?: string | null;
+  vision?: boolean;
+  speech: boolean;
+  speechProvider?: string | null;
+  stt?: boolean;
+  sttProvider?: string | null;
+  email: boolean;
+  webhooks?: boolean;
+  storage?: string;
+  billing: boolean;
+  integrations: boolean;
+};

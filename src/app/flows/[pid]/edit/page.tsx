@@ -526,6 +526,55 @@ export default function FlowEditor({ params }: { params: Promise<{ pid: string }
                   <div className="space-y-2">
                     <button type="button" className="btn-secondary w-full !text-xs" onClick={() => fileInput.current?.click()}><Upload size={14} /> {active.mediaUrl ? 'Replace media' : 'Upload screenshot or MP4'}</button>
                     <button type="button" className="btn-secondary w-full !text-xs" onClick={() => setMediaOpen(true)}><FolderOpen size={14} /> {t.mediaLibrary}</button>
+                    {active.mediaUrl && active.type === 'IMAGE' && (
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        <button
+                          type="button"
+                          className="btn-secondary !text-[11px]"
+                          onClick={() => perform(async () => {
+                            await save();
+                            const data = await requestJson<{ steps: FlowStep[] }>(`/api/flows/${pid}/ai-vision`, { method: 'POST', body: JSON.stringify({ stepId: active.id, mode: 'author' }) });
+                            pushUndo(data.steps);
+                            setNotice('Vision AI authored step copy and narration from your screenshot.');
+                          })}
+                        ><Sparkles size={12} /> Vision copy</button>
+                        <button
+                          type="button"
+                          className="btn-secondary !text-[11px]"
+                          onClick={() => perform(async () => {
+                            await save();
+                            const data = await requestJson<{ steps: FlowStep[]; detectedCount: number }>(`/api/flows/${pid}/ai-vision`, { method: 'POST', body: JSON.stringify({ stepId: active.id, mode: 'redact-pii' }) });
+                            pushUndo(data.steps);
+                            setNotice(data.detectedCount ? `Added ${data.detectedCount} PII blur mask(s). Review and adjust positions on the canvas.` : 'No sensitive PII regions were detected on this screenshot.');
+                          })}
+                        ><EyeOff size={12} /> Auto-blur PII</button>
+                      </div>
+                    )}
+                    {active.mediaUrl && active.type === 'VIDEO' && (
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        <button
+                          type="button"
+                          className="btn-secondary !text-[11px]"
+                          onClick={() => perform(async () => {
+                            await save();
+                            const data = await requestJson<{ steps: FlowStep[] }>(`/api/flows/${pid}/transcribe`, { method: 'POST', body: JSON.stringify({ stepId: active.id, mode: 'caption' }) });
+                            pushUndo(data.steps);
+                            setNotice('Video audio transcribed into this step’s narration script.');
+                          })}
+                        ><Sparkles size={12} /> Transcribe MP4</button>
+                        <button
+                          type="button"
+                          className="btn-secondary !text-[11px]"
+                          onClick={() => perform(async () => {
+                            await save();
+                            const data = await requestJson<{ steps: FlowStep[]; createdStepsCount: number }>(`/api/flows/${pid}/transcribe`, { method: 'POST', body: JSON.stringify({ stepId: active.id, mode: 'split-steps' }) });
+                            pushUndo(data.steps);
+                            setIndex(data.steps.length - 1);
+                            setNotice(`Split video into ${data.createdStepsCount} screenshot step(s) with transcripts.`);
+                          })}
+                        ><Layers size={12} /> Auto-split steps</button>
+                      </div>
+                    )}
                   </div>
                 )}
 

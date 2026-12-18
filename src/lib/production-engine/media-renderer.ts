@@ -499,3 +499,36 @@ img{flex:1;min-height:0;width:100%;border-radius:12px}`;
     throw renderError(error);
   } finally { await browser?.close().catch(() => undefined); }
 }
+
+export async function extractVideoKeyframes(
+  videoUrl: string,
+  timestampsSec: number[],
+  scope?: EngineScope,
+): Promise<string[]> {
+  requireEngineScope(scope);
+  if (!Array.isArray(timestampsSec) || !timestampsSec.length || timestampsSec.length > 15) {
+    throw new ProductionError('Provide between 1 and 15 keyframe timestamps.', 'INVALID_INPUT', 400);
+  }
+  const bytes = await readScopedAsset(text(videoUrl, 'video URL', 2048, true), scope, 60 * 1024 * 1024);
+  const job = await createJob(scope);
+  try {
+    const inputPath = path.join(job.directory, 'input.mp4');
+    await fs.writeFile(inputPath, bytes, { mode: 0o600, flag: 'wx' });
+    const urls: string[] = [];
+    for (const [index, rawTs] of timestampsSec.entries()) {
+      const ts = Math.max(0, Number.isFinite(rawTs) ? rawTs : 0);
+      const frameFile = `keyframe-${index}.png`;
+      const outPath = path.join(job.directory, frameFile);
+      await runMediaCommand('ffmpeg', [
+        '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
+        '-ss', ts.toFixed(2), '-i', inputPath, '-frames:v', '1', '-q:v', '2', outPath,
+      ], 60_000);
+      urls.push(await job.publish(frameFile, 'captures'));
+    }
+    await job.cleanup();
+    return urls;
+  } catch (error) {
+    await job.cleanup();
+    throw renderError(error);
+  }
+}

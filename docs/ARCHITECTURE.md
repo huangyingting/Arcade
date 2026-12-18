@@ -28,8 +28,8 @@ flowchart TB
   end
 
   subgraph External["Optional External Providers"]
-    AzureAI["Azure OpenAI\n(Storyboards · Refine · Translate)"]
-    AzureTTS["Azure Neural Speech\n(Multilingual Voiceover)"]
+    LLM["OpenAI-Compatible LLM / Vision\nor Azure OpenAI"]
+    Speech["Azure Neural Speech / OpenAI TTS\n& Whisper STT"]
     Google["Google OAuth 2.0"]
     Email["Email Webhook / Resend"]
     Targets["Slack / Feishu / HubSpot / CRM"]
@@ -51,8 +51,8 @@ flowchart TB
   Engine --> Storage
   API -- "/api/media (authorized)" --> Storage
 
-  Engine -.-> AzureAI
-  Engine -.-> AzureTTS
+  Engine -.-> LLM
+  Engine -.-> Speech
   Auth -.-> Google
   Auth -.-> Email
   Hooks -.-> Targets
@@ -130,9 +130,11 @@ sequenceDiagram
 
 - **Website Capture (`live-crawler.ts` + `public-network.ts`)**:
   - Validates public HTTP/HTTPS URLs, resolves DNS, pins the validated IP on every socket, rejects private/link-local/reserved CIDRs, blocks unsafe redirects, runs Chromium with `javaScriptEnabled: false`, and caps byte/request/time budgets.
-- **AI & Neural Speech (`ai-provider.ts`)**:
-  - Grounds Azure OpenAI prompts with workspace **Brand Knowledge** (`WorkspaceMemory`) and Brand Kit voice/product direction.
-  - Synthesizes real MP3 audio via Azure Neural Speech with workspace `{word -> replacement}` pronunciation rules, multilingual locale voices, and exact `ffprobe` duration measurement.
+- **AI, Vision, Speech & Transcription (`ai-provider.ts`)**:
+  - Supports **any OpenAI-compatible provider** (`OPENAI_API_KEY` + `OPENAI_MODEL` + optional `OPENAI_BASE_URL` for OpenAI, OpenRouter, DeepSeek, Bailian, or local Ollama/vLLM) as well as **Azure OpenAI** (`AZURE_OPENAI_*`, taking precedence when configured).
+  - Grounds generation prompts with workspace **Brand Knowledge** (`WorkspaceMemory`) and Brand Kit voice/product direction, and supports multimodal **Vision** (`callVisionJson`) for screenshot-grounded step authoring and automatic PII blur coordinate detection.
+  - Synthesizes real MP3 audio via **Azure Neural Speech** or **OpenAI-compatible TTS** (`/audio/speech`) with workspace `{word -> replacement}` pronunciation rules, multilingual locale voices, and exact `ffprobe` duration measurement.
+  - Extracts 16kHz mono MP3 audio from workspace MP4/audio files via FFmpeg and transcribes speech via **OpenAI-compatible or Azure Whisper** (`/audio/transcriptions`), optionally extracting FFmpeg keyframes (`extractVideoKeyframes`) to auto-split screen recordings into screenshot steps.
   - Missing provider credentials return explicit actionable errors—never fabricated sample output.
 - **Offline Chromium + FFmpeg Renderer (`media-renderer.ts`)**:
   - Bundles self-hosted **Mona Sans** and **JetBrains Mono** as data URIs and relies on system **Noto Sans CJK** with all network requests aborted (`route.abort`) inside Chromium.
@@ -167,5 +169,5 @@ flowchart LR
   Release --> GHRel["GitHub Release"]
 ```
 
-- **CI (`.github/workflows/ci.yml`)**: Runs on pushes to `dev`/`main` and all PRs; validates both Prisma schemas, runs PostgreSQL 16 migration parity checks, `npm run lint`, `npm run build`, `npm run extension:build`, and all 6 automated test suites (46 tests).
+- **CI (`.github/workflows/ci.yml`)**: Runs on pushes to `dev`/`main` and all PRs; validates both Prisma schemas, runs PostgreSQL 16 migration parity checks, `npm run lint`, `npm run build`, `npm run extension:build`, and all 7 automated test suites.
 - **Release CD (`.github/workflows/release.yml`)**: Triggered automatically when CI succeeds on `main`; auto-increments `0.x.y` SemVer tags directly on the tested `main` commit, publishes the multi-stage Docker image to GHCR, attaches `showreel-chrome-recorder.zip`, and creates the GitHub Release.

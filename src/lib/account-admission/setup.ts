@@ -6,6 +6,7 @@ import { allowedSignupDomains, isLoopbackOrigin, isValidAccountEmail, normalizeA
 import { createDatabaseSession } from './session';
 import { isEmailDeliveryConfigured } from '@/lib/email';
 import { storageBackendMode } from '@/lib/production-engine/storage';
+import { getActiveAiProvider, getActiveSpeechProvider, getActiveSttProvider } from '@/lib/production-engine/ai-provider';
 
 let generatedAutoToken: string | null = null;
 let autoTokenAnnounced = false;
@@ -42,8 +43,11 @@ export async function getSetupState(request: Request) {
     readiness: {
       database: true,
       storage: storageBackendMode(),
-      ai: Boolean(process.env.AZURE_OPENAI_ENDPOINT && process.env.AZURE_OPENAI_API_KEY && process.env.AZURE_OPENAI_DEPLOYMENT),
-      speech: Boolean(process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION),
+      ai: Boolean(getActiveAiProvider()),
+      aiProvider: getActiveAiProvider()?.provider ?? null,
+      speech: Boolean(getActiveSpeechProvider()),
+      speechProvider: getActiveSpeechProvider(),
+      stt: Boolean(getActiveSttProvider()),
       googleOAuth: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
       email: isEmailDeliveryConfigured(),
     },
