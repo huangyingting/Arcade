@@ -195,7 +195,7 @@ jobs:
             type=raw,value=latest,enable=${{ needs.prepare.outputs.should_publish == 'true' }}
 
       - name: Build and push production container image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: ${{ needs.prepare.outputs.should_publish == 'true' }}
