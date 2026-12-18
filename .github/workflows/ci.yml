@@ -34,10 +34,11 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Validate SQLite and PostgreSQL Prisma schemas
+      - name: Validate SQLite and PostgreSQL Prisma schemas & generate client
         run: |
           npx prisma validate --schema=prisma/schema.prisma
           npx prisma validate --schema=prisma/schema.postgres.prisma
+          npx prisma generate
 
       - name: Typecheck & whitespace check
         run: npm run lint
