@@ -41,6 +41,18 @@ Azure OpenAI, Azure Speech, Google sign-in, S3/R2 object storage and email deliv
 
 Online payment checkout (Stripe) and SAML/SCIM directory provisioning are **not implemented integrations**; workspace plans/quotas are operator-managed, and CRM/IM workflows connect via signed Outbound Webhooks. The Chrome MV3 recorder extension lives in `extensions/chrome-recorder/` (`npm run extension:build`) for unpacked or internal enterprise loading.
 
+## Run with Docker Compose
+
+```sh
+cp .env.example .env
+# Set NEXTAUTH_SECRET (openssl rand -base64 48) and NEXTAUTH_URL in .env
+docker compose up -d --build
+# Optional PostgreSQL profile:
+# docker compose --profile postgres up -d --build
+```
+
+Health checks are exposed at `GET /api/health` (verifying live database connectivity and private storage configuration). GitHub Actions CI (`.github/workflows/ci.yml`) validates SQLite & PostgreSQL 16 migrations, linting, production builds, MV3 extension packaging, and all automated test suites; `.github/workflows/release.yml` publishes container images to GHCR and attaches the Chrome MV3 extension bundle on `v*` tags.
+
 ## Verification
 
 ```sh

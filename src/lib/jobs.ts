@@ -132,6 +132,25 @@ async function runJob(jobId: string) {
   }
 }
 
+export async function recoverStuckJobs(staleMs = 15 * 60 * 1000) {
+  const cutoff = new Date(Date.now() - Math.max(1000, staleMs));
+  const recovered = await prisma.backgroundJob.updateMany({
+    where: {
+      status: 'RUNNING',
+      id: { notIn: [...activeJobs] },
+      OR: [{ startedAt: { lte: cutoff } }, { startedAt: null, updatedAt: { lte: cutoff } }],
+    },
+    data: {
+      status: 'FAILED',
+      phase: 'Interrupted',
+      error: 'Job exceeded runtime window or server restarted while running. Retry to run again.',
+      completedAt: new Date(),
+    },
+  });
+  kickWorkerQueue();
+  return recovered.count;
+}
+
 export function kickWorkerQueue() {
   if (activeJobs.size >= maxConcurrent) return;
   void (async () => {

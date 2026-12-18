@@ -5,6 +5,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { api, body, HttpError, integer, text, throttle, workspaceAccess, workspaceQuery } from '@/lib/api';
 import { publishedCollection, publishedFlow, publishedVideo } from '@/lib/published';
+import { checkShareGate } from '@/lib/share-access';
 import type { FlowStep } from '@/types/domain';
 
 function rangeSince(range: string | null): Date | null {
@@ -148,11 +149,14 @@ export const POST = api(async (request) => {
   let assetTitle = '';
   let maxStepIndex = 0;
 
+  let shareSettingsJson = '{}';
+
   if (assetType === 'FLOW') {
     const flow = await publishedFlow(shareId);
     workspaceId = flow.workspaceId;
     resolvedId = flow.id;
     assetTitle = flow.name;
+    shareSettingsJson = flow.shareSettingsJson;
     const steps: unknown[] = JSON.parse(flow.stepsJson);
     maxStepIndex = Math.max(0, steps.length - 1);
     if (!['VIEW', 'STEP_VIEW', 'COMPLETED'].includes(eventType)) throw new HttpError(400, 'Invalid event type.');
@@ -161,13 +165,20 @@ export const POST = api(async (request) => {
     workspaceId = video.workspaceId;
     resolvedId = video.id;
     assetTitle = video.name;
+    shareSettingsJson = video.shareSettingsJson;
     if (!['VIEW', 'PLAY', 'COMPLETED'].includes(eventType)) throw new HttpError(400, 'Invalid event type.');
   } else {
     const collection = await publishedCollection(shareId);
     workspaceId = collection.workspaceId;
     resolvedId = collection.id;
     assetTitle = collection.name;
+    shareSettingsJson = collection.shareSettingsJson;
     if (!['VIEW', 'ITEM_CLICK'].includes(eventType)) throw new HttpError(400, 'Invalid event type.');
+  }
+
+  const gate = await checkShareGate(assetType, shareId, shareSettingsJson);
+  if (!gate.allowed) {
+    throw new HttpError(gate.reason === 'expired' ? 410 : 403, gate.reason === 'expired' ? 'This shared link has expired.' : 'Unlock this shared story before recording activity.');
   }
 
   const workspace = await prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId } });

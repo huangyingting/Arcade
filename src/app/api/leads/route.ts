@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { api, body, HttpError, integer, text, throttle, workspaceAccess, workspaceQuery } from '@/lib/api';
 import { isValidAccountEmail } from '@/lib/account-admission/policy';
 import { publishedFlow } from '@/lib/published';
+import { checkShareGate } from '@/lib/share-access';
 import { createInboxNotification, recordAuditLog } from '@/lib/audit';
 import { dispatchWorkspaceEvent } from '@/lib/webhooks';
 import { trySendEmail } from '@/lib/email';
@@ -20,6 +21,10 @@ export const GET = api(async (request) => {
 export const POST = api(async (request) => {
   const input = await body(request);
   const flow = await publishedFlow(text(input.flowId, 'Published demo', 100));
+  const gate = await checkShareGate('FLOW', flow.shareId, flow.shareSettingsJson);
+  if (!gate.allowed) {
+    throw new HttpError(gate.reason === 'expired' ? 410 : 403, gate.reason === 'expired' ? 'This shared demo has expired.' : 'Unlock this shared demo before submitting a form.');
+  }
   const steps: FlowStep[] = JSON.parse(flow.stepsJson);
   const stepIndex = integer(input.stepIndex, 'Step index', 0, Math.max(0, steps.length - 1));
   if (steps[stepIndex]?.chapter?.interactionMode !== 'form') throw new HttpError(400, 'This demo does not collect leads at this step.');

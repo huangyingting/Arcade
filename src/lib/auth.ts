@@ -27,8 +27,12 @@ export const authOptions: NextAuthOptions = {
       });
     },
     async session({ session, user }) {
+      const record = user as { id: string; role?: string; disabledAt?: Date | null };
+      if (record.disabledAt) {
+        return { ...session, user: undefined, expires: new Date(0).toISOString() };
+      }
       if (session.user) {
-        Object.assign(session.user, { id: user.id, role: (user as { role?: string }).role });
+        Object.assign(session.user, { id: record.id, role: record.role });
       }
       return session;
     },

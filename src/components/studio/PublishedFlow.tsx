@@ -146,6 +146,19 @@ export function PublishedFlow({ id, guide = false }: { id: string; guide?: boole
   }
   if (error) return <main id="main-content" className="grid min-h-screen place-items-center p-8"><div className="max-w-md text-center"><p className="eyebrow">Shared demo</p><h1 className="mt-4 text-3xl tracking-tight">This story isn’t available.</h1><p className="mt-4 text-sm text-slate-500">{error}</p></div></main>;
   if (!demo) return <main id="main-content" className="grid min-h-screen place-items-center"><p className="eyebrow">{t.loading}</p></main>;
+  const inIframe = typeof window !== 'undefined' && window.self !== window.top;
+  if (demo.shareSettings?.allowEmbed === false && (embed || inIframe)) {
+    return (
+      <main id="main-content" className="grid min-h-screen place-items-center bg-[#efeee6] p-8">
+        <div className="panel max-w-md text-center">
+          <p className="eyebrow">Embedding disabled</p>
+          <h1 className="mt-3 text-xl font-semibold tracking-tight">{demo.name}</h1>
+          <p className="mt-3 text-xs leading-relaxed text-slate-600">This walkthrough’s owner has disabled iframe embedding. Open it directly in a browser tab instead.</p>
+          <a href={`/share/${id}`} target="_blank" rel="noreferrer" className="btn-primary mt-5">Open walkthrough ↗</a>
+        </div>
+      </main>
+    );
+  }
 
   const source: FlowStep[] = JSON.parse(demo.stepsJson);
   const design: FlowDesignConfig = JSON.parse(demo.designJson);

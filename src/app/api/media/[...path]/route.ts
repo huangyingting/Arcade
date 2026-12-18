@@ -4,6 +4,7 @@ import { Readable } from 'node:stream';
 import { prisma } from '@/lib/prisma';
 import { api, currentUser, HttpError } from '@/lib/api';
 import { readAssetBuffer, resolveAssetPath, storageBackendMode, withWorkspaceStorage } from '@/lib/production-engine/storage';
+import { checkShareGate } from '@/lib/share-access';
 
 const types: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
@@ -24,8 +25,8 @@ export const GET = api<{ params: Promise<{ path: string[] }> }>(async (request, 
   if (!member) {
     if (ext === 'zip') throw new HttpError(404, 'Media not found.');
     const needle = JSON.stringify(url);
-    const [flow, video] = await Promise.all([
-      prisma.flow.findFirst({
+    const [flows, videos] = await Promise.all([
+      prisma.flow.findMany({
         where: {
           workspaceId,
           status: 'PUBLISHED',
@@ -35,11 +36,31 @@ export const GET = api<{ params: Promise<{ path: string[] }> }>(async (request, 
             { AND: [{ publishedSnapshotJson: null }, { OR: [{ stepsJson: { contains: needle } }, { translationsJson: { contains: needle } }, { thumbnailUrl: url }] }] },
           ],
         },
-        select: { id: true },
+        select: { shareId: true, shareSettingsJson: true },
+        take: 10,
       }),
-      prisma.promptVideo.findFirst({ where: { workspaceId, status: 'PUBLISHED', OR: [{ exportsJson: { contains: needle } }, { thumbnailUrl: url }] }, select: { id: true } }),
+      prisma.promptVideo.findMany({
+        where: { workspaceId, status: 'PUBLISHED', OR: [{ exportsJson: { contains: needle } }, { thumbnailUrl: url }] },
+        select: { shareId: true, shareSettingsJson: true },
+        take: 10,
+      }),
     ]);
-    if (!flow && !video) throw new HttpError(404, 'Media not found.');
+    let permitted = false;
+    for (const f of flows) {
+      if ((await checkShareGate('FLOW', f.shareId, f.shareSettingsJson)).allowed) {
+        permitted = true;
+        break;
+      }
+    }
+    if (!permitted) {
+      for (const v of videos) {
+        if ((await checkShareGate('VIDEO', v.shareId, v.shareSettingsJson)).allowed) {
+          permitted = true;
+          break;
+        }
+      }
+    }
+    if (!permitted) throw new HttpError(404, 'Media not found.');
   }
   if (storageBackendMode() === 's3') {
     const buffer = await withWorkspaceStorage(workspaceId, () => readAssetBuffer(url));

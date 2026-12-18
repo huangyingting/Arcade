@@ -1,9 +1,11 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { api, body, HttpError, integer, jsonField, text, workspaceAccess } from '@/lib/api';
 import { assetStatus } from '@/lib/assets';
-import { hiddenTeamIdsForUser } from '@/lib/workspace-context';
-import { recordAuditLog } from '@/lib/audit';
+import { assertTeamAssetVisible, hiddenTeamIdsForUser } from '@/lib/workspace-context';
+import { storageBackendMode, storageRoot } from '@/lib/production-engine/storage';
 
 type Context = { params: Promise<{ slug: string }> };
 const safeMemberUser = { id: true, name: true, email: true, image: true } as const;
@@ -46,7 +48,7 @@ export const PATCH = api<Context>(async (request, { params }) => {
   const onlyInboxMark = Object.keys(input).every((k) => ['markNotificationReadId', 'markAllNotificationsRead'].includes(k));
   const adminKeys = ['name', 'slug', 'privacySettings', 'translationSettings', 'pronunciationRules', 'syntheticVoices', 'advancedSettings', 'monthlyCreditsQuota', 'resetUsedCredits', 'updateTeamVisibility'];
   const needsAdmin = adminKeys.some((key) => key in input);
-  const { workspace, user } = await workspaceAccess(slug, !onlyInboxMark, needsAdmin);
+  const { workspace, user, role } = await workspaceAccess(slug, !onlyInboxMark, needsAdmin);
   const data: {
     name?: string; slug?: string; privacySettingsJson?: string; translationSettingsJson?: string;
     pronunciationRulesJson?: string; monthlyCreditsQuota?: number; usedCreditsThisCycle?: number;
@@ -111,6 +113,15 @@ export const PATCH = api<Context>(async (request, { params }) => {
       const id = text(toggle.assetId, 'Asset ID', 100);
       const isTemplate = Boolean(toggle.isTemplate);
       const where = { id, workspaceId: workspace.id };
+      if (toggle.assetType === 'FLOW') {
+        const found = await tx.flow.findFirst({ where, select: { teamId: true } });
+        if (!found) throw new HttpError(404, 'Asset not found.');
+        await assertTeamAssetVisible(workspace.id, found.teamId, user.id, role);
+      } else if (toggle.assetType === 'VIDEO') {
+        const found = await tx.promptVideo.findFirst({ where, select: { teamId: true } });
+        if (!found) throw new HttpError(404, 'Asset not found.');
+        await assertTeamAssetVisible(workspace.id, found.teamId, user.id, role);
+      }
       const result = toggle.assetType === 'FLOW' ? await tx.flow.updateMany({ where, data: { isTemplate } })
         : toggle.assetType === 'VIDEO' ? await tx.promptVideo.updateMany({ where, data: { isTemplate } })
         : toggle.assetType === 'VISUAL' ? await tx.visualProject.updateMany({ where, data: { isTemplate } })
@@ -123,6 +134,15 @@ export const PATCH = api<Context>(async (request, { params }) => {
       const status = assetStatus(change.status);
       if (status === 'PUBLISHED') throw new HttpError(400, 'Publish from the asset editor after reviewing its content.');
       const where = { id, workspaceId: workspace.id };
+      if (change.assetType === 'FLOW') {
+        const found = await tx.flow.findFirst({ where, select: { teamId: true } });
+        if (!found) throw new HttpError(404, 'Asset not found.');
+        await assertTeamAssetVisible(workspace.id, found.teamId, user.id, role);
+      } else if (change.assetType === 'VIDEO') {
+        const found = await tx.promptVideo.findFirst({ where, select: { teamId: true } });
+        if (!found) throw new HttpError(404, 'Asset not found.');
+        await assertTeamAssetVisible(workspace.id, found.teamId, user.id, role);
+      }
       const result = change.assetType === 'FLOW' ? await tx.flow.updateMany({ where, data: { status, ...(status !== 'DRAFT' ? { publishedSnapshotJson: null } : {}) } })
         : change.assetType === 'VIDEO' ? await tx.promptVideo.updateMany({ where, data: { status } })
         : change.assetType === 'VISUAL' ? await tx.visualProject.updateMany({ where, data: { status } })
@@ -136,7 +156,7 @@ export const PATCH = api<Context>(async (request, { params }) => {
 
 export const DELETE = api<Context>(async (request, { params }) => {
   const { slug } = await params;
-  const { workspace, role, user } = await workspaceAccess(slug, true, true);
+  const { workspace, role } = await workspaceAccess(slug, true, true);
   if (role !== 'OWNER') {
     throw new HttpError(403, 'Only the workspace owner can delete this workspace.');
   }
@@ -145,15 +165,13 @@ export const DELETE = api<Context>(async (request, { params }) => {
   if (confirmSlug !== workspace.slug) {
     throw new HttpError(400, `Type "${workspace.slug}" exactly to confirm permanent deletion.`);
   }
-  await recordAuditLog({
-    workspaceId: workspace.id,
-    actorId: user.id,
-    actorEmail: user.email,
-    action: 'workspace.deleted',
-    targetType: 'WORKSPACE',
-    targetId: workspace.id,
-    metadata: { slug: workspace.slug, name: workspace.name },
-  });
   await prisma.workspace.delete({ where: { id: workspace.id } });
+  if (storageBackendMode() === 'local' && /^[a-zA-Z0-9_-]{1,100}$/.test(workspace.id)) {
+    const root = storageRoot();
+    const wsDir = path.join(root, workspace.id);
+    if (wsDir.startsWith(`${root}${path.sep}`)) {
+      await fs.rm(wsDir, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
   return NextResponse.json({ ok: true });
 });

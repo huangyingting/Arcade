@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, Build, Extension & Full Regression Suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install FFmpeg and CJK fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-cjk
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Validate SQLite and PostgreSQL Prisma schemas
+        run: |
+          npx prisma validate --schema=prisma/schema.prisma
+          npx prisma validate --schema=prisma/schema.postgres.prisma
+
+      - name: Typecheck & whitespace check
+        run: npm run lint
+
+      - name: Production Next.js build
+        env:
+          DATABASE_URL: file:./ci-build.db
+          NEXTAUTH_URL: http://127.0.0.1:3000
+          NEXTAUTH_SECRET: ci-build-placeholder-secret-value-at-least-32-chars
+        run: npm run build
+
+      - name: Build Chrome MV3 recorder extension bundle
+        run: npm run extension:build
+
+      - name: Run full automated test suites
+        run: npm test
+
+  postgres-migrations:
+    name: PostgreSQL 16 Migration Parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: arcade_ci
+          POSTGRES_USER: arcade
+          POSTGRES_PASSWORD: arcade_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U arcade -d arcade_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Deploy PostgreSQL migrations & verify schema equality
+        env:
+          PRISMA_SCHEMA_PATH: prisma/schema.postgres.prisma
+          DATABASE_URL: postgresql://arcade:arcade_ci_password@127.0.0.1:5432/arcade_ci
+        run: |
+          npm run db:generate:postgres
+          npm run db:migrate:postgres
+          npx prisma migrate status --schema=prisma/schema.postgres.prisma
+          npx prisma migrate diff --from-config-datasource --to-schema=prisma/schema.postgres.prisma --exit-code

@@ -1,0 +1,17 @@
+.git
+.github
+node_modules
+.next
+dist
+storage
+screenshots
+.env
+.env.*
+!.env.example
+!.env.production.example
+prisma/*.db
+prisma/*.db-journal
+prisma/*.db-wal
+prisma/*.db-shm
+*.log
+*.tsbuildinfo

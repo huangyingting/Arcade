@@ -36,7 +36,7 @@ export async function requestPasswordReset(email: string) {
     where: { email: normalizedEmail },
     include: { passwordCredential: true },
   });
-  if (!user?.email || !user.passwordCredential) return null;
+  if (!user?.email || !user.passwordCredential || user.disabledAt) return null;
 
   await prisma.passwordCredential.update({
     where: { userId: user.id },
@@ -59,10 +59,10 @@ export async function resetPassword(input: {
 
   const credential = await prisma.passwordCredential.findUnique({
     where: { resetTokenHash: tokenHash },
-    select: { id: true, userId: true, resetExpiresAt: true },
+    select: { id: true, userId: true, resetExpiresAt: true, user: { select: { disabledAt: true } } },
   });
 
-  if (!credential) {
+  if (!credential || credential.user.disabledAt) {
     throw new AccountAdmissionError(
       410,
       'invalid_reset',
