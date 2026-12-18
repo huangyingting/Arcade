@@ -1,8 +1,10 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FlowStep, FlowDesignConfig, ChapterButtonItem } from '@/types/domain';
 import { interpolateVariables, type DynamicVariable } from '@/lib/variables';
+
+export type SelectedOverlay = { kind: 'hotspot' | 'callout' | 'area'; id: string };
 
 export function FlowCanvas({
   step,
@@ -13,8 +15,11 @@ export function FlowCanvas({
   onHotspot,
   onChapterButton,
   editing = false,
+  selectedOverlay = null,
+  onSelectOverlay,
   onCanvasClick,
   onDragOverlay,
+  onResizeArea,
 }: {
   step: FlowStep | null;
   design: Partial<FlowDesignConfig>;
@@ -24,23 +29,34 @@ export function FlowCanvas({
   onHotspot?: (id: string) => void;
   onChapterButton?: (button: ChapterButtonItem) => void;
   editing?: boolean;
+  selectedOverlay?: SelectedOverlay | null;
+  onSelectOverlay?: (overlay: SelectedOverlay | null) => void;
   onCanvasClick?: (event: React.MouseEvent<HTMLDivElement>) => void;
   onDragOverlay?: (kind: 'hotspot' | 'callout' | 'area', id: string, x: number, y: number) => void;
+  onResizeArea?: (id: string, width: number, height: number) => void;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const [nudgeHotspots, setNudgeHotspots] = useState(false);
+  const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sub = (value?: string) => (editing ? value || '' : interpolateVariables(value || '', variables, variableOverrides));
+
+  useEffect(() => {
+    setNudgeHotspots(false);
+    return () => { if (nudgeTimer.current) clearTimeout(nudgeTimer.current); };
+  }, [step?.id]);
 
   function startDrag(kind: 'hotspot' | 'callout' | 'area', id: string) {
     return (event: React.PointerEvent) => {
       if (!editing || !onDragOverlay || !stageRef.current) return;
       event.stopPropagation();
       event.preventDefault();
+      onSelectOverlay?.({ kind, id });
       const stage = stageRef.current;
       const move = (e: PointerEvent) => {
         const rect = stage.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
-        const x = Math.max(0.02, Math.min(0.96, (e.clientX - rect.left) / rect.width));
-        const y = Math.max(0.02, Math.min(0.94, (e.clientY - rect.top) / rect.height));
+        const x = Math.max(0.01, Math.min(0.96, (e.clientX - rect.left) / rect.width));
+        const y = Math.max(0.01, Math.min(0.94, (e.clientY - rect.top) / rect.height));
         onDragOverlay(kind, id, Number(x.toFixed(4)), Number(y.toFixed(4)));
       };
       const up = () => {
@@ -50,6 +66,43 @@ export function FlowCanvas({
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
     };
+  }
+
+  function startResizeArea(id: string, areaX: number, areaY: number) {
+    return (event: React.PointerEvent) => {
+      if (!editing || !onResizeArea || !stageRef.current) return;
+      event.stopPropagation();
+      event.preventDefault();
+      onSelectOverlay?.({ kind: 'area', id });
+      const stage = stageRef.current;
+      const move = (e: PointerEvent) => {
+        const rect = stage.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const px = (e.clientX - rect.left) / rect.width;
+        const py = (e.clientY - rect.top) / rect.height;
+        const width = Math.max(0.04, Math.min(1 - areaX, px - areaX));
+        const height = Math.max(0.03, Math.min(1 - areaY, py - areaY));
+        onResizeArea(id, Number(width.toFixed(4)), Number(height.toFixed(4)));
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    };
+  }
+
+  function handleStageClick(event: React.MouseEvent<HTMLDivElement>) {
+    if (editing) {
+      onCanvasClick?.(event);
+      return;
+    }
+    if (step && step.type === 'IMAGE' && step.hotspots?.length) {
+      setNudgeHotspots(true);
+      if (nudgeTimer.current) clearTimeout(nudgeTimer.current);
+      nudgeTimer.current = setTimeout(() => setNudgeHotspots(false), 1800);
+    }
   }
 
   if (!step) {
@@ -83,7 +136,7 @@ export function FlowCanvas({
         <div
           ref={stageRef}
           className="relative min-h-52 overflow-hidden"
-          onClick={onCanvasClick}
+          onClick={handleStageClick}
         >
           <div
             className="relative w-full transition-transform duration-500"
@@ -138,79 +191,112 @@ export function FlowCanvas({
               </div>
             )}
 
-            {step.areas?.map((area) => (
-              <div
-                key={area.id}
-                onPointerDown={startDrag('area', area.id)}
-                title={editing ? 'Drag to reposition mask' : undefined}
-                style={{
-                  position: 'absolute',
-                  left: `${area.x * 100}%`,
-                  top: `${area.y * 100}%`,
-                  width: `${(area.width || 0.2) * 100}%`,
-                  height: `${(area.height || 0.1) * 100}%`,
-                  ...(area.mode === 'highlight'
-                    ? { border: `3px solid ${design.primaryColor || '#b95030'}`, boxShadow: '0 0 0 9999px rgba(0,0,0,0.32)' }
-                    : { background: 'rgba(20,24,20,0.86)', backdropFilter: `blur(${Math.max(6, area.intensity || 14)}px)` }),
-                }}
-                className={`rounded-md ${editing ? 'cursor-move ring-1 ring-orange-300/70' : 'pointer-events-none'}`}
-              />
-            ))}
+            {step.areas?.map((area) => {
+              const selected = editing && selectedOverlay?.kind === 'area' && selectedOverlay.id === area.id;
+              return (
+                <div
+                  key={area.id}
+                  onPointerDown={startDrag('area', area.id)}
+                  onClick={(e) => { if (editing) { e.stopPropagation(); onSelectOverlay?.({ kind: 'area', id: area.id }); } }}
+                  title={editing ? 'Drag to reposition; drag bottom-right corner to resize' : undefined}
+                  style={{
+                    position: 'absolute',
+                    left: `${area.x * 100}%`,
+                    top: `${area.y * 100}%`,
+                    width: `${(area.width || 0.2) * 100}%`,
+                    height: `${(area.height || 0.1) * 100}%`,
+                    ...(area.mode === 'highlight'
+                      ? { border: `3px solid ${design.primaryColor || '#b95030'}`, boxShadow: '0 0 0 9999px rgba(0,0,0,0.32)' }
+                      : { background: 'rgba(20,24,20,0.86)', backdropFilter: `blur(${Math.max(6, area.intensity || 14)}px)` }),
+                  }}
+                  className={`rounded-md ${editing ? (selected ? 'cursor-move ring-2 ring-orange-400' : 'cursor-move ring-1 ring-orange-300/70') : 'pointer-events-none'}`}
+                >
+                  {editing && onResizeArea && (
+                    <span
+                      role="presentation"
+                      aria-label="Resize mask"
+                      onPointerDown={startResizeArea(area.id, area.x, area.y)}
+                      className="absolute -bottom-1.5 -right-1.5 h-3.5 w-3.5 cursor-nwse-resize rounded-sm border-2 border-white bg-orange-500 shadow"
+                    />
+                  )}
+                </div>
+              );
+            })}
 
-            {step.hotspots?.map((hotspot) => (
-              <button
-                key={hotspot.id}
-                type="button"
-                onPointerDown={startDrag('hotspot', hotspot.id)}
-                style={{
-                  position: 'absolute',
-                  left: `${hotspot.x * 100}%`,
-                  top: `${hotspot.y * 100}%`,
-                  background: hotspot.style === 'invisible' ? 'transparent' : hotspot.color || design.primaryColor || '#b95030',
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (!editing) onHotspot?.(hotspot.id);
-                }}
-                aria-label={sub(hotspot.tooltipText) || 'Next step'}
-                className={`group grid h-7 w-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-white ${
-                  hotspot.style === 'invisible'
-                    ? editing ? 'border-2 border-dashed border-orange-300' : ''
-                    : hotspot.style === 'highlight'
-                      ? 'h-9 w-9 border-2 border-white ring-4 ring-white/40'
-                      : 'border-2 border-white shadow-[0_0_0_6px_#ffffff40]'
-                } ${editing ? 'cursor-move' : ''}`}
-              >
-                {hotspot.style !== 'invisible' && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
-                {hotspot.tooltipText && (
-                  <span className="pointer-events-none absolute left-1/2 top-full z-10 mt-3 w-max max-w-52 -translate-x-1/2 rounded-lg bg-[#171e16] px-3 py-2 text-left text-xs font-medium text-white shadow-lg">
-                    {sub(hotspot.tooltipText)}
-                  </span>
-                )}
-              </button>
-            ))}
+            {step.hotspots?.map((hotspot) => {
+              const selected = editing && selectedOverlay?.kind === 'hotspot' && selectedOverlay.id === hotspot.id;
+              return (
+                <button
+                  key={hotspot.id}
+                  type="button"
+                  onPointerDown={startDrag('hotspot', hotspot.id)}
+                  style={{
+                    position: 'absolute',
+                    left: `${hotspot.x * 100}%`,
+                    top: `${hotspot.y * 100}%`,
+                    background: hotspot.style === 'invisible' ? 'transparent' : hotspot.color || design.primaryColor || '#b95030',
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (editing) onSelectOverlay?.({ kind: 'hotspot', id: hotspot.id });
+                    else onHotspot?.(hotspot.id);
+                  }}
+                  aria-label={sub(hotspot.tooltipText) || 'Next step'}
+                  className={`group grid h-7 w-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-white transition-transform ${
+                    hotspot.style === 'invisible'
+                      ? editing
+                        ? 'border-2 border-dashed border-orange-300'
+                        : nudgeHotspots ? 'border-2 border-orange-400 bg-orange-500/30 ring-4 ring-orange-400/50' : ''
+                      : hotspot.style === 'highlight'
+                        ? 'h-9 w-9 border-2 border-white ring-4 ring-white/40'
+                        : 'border-2 border-white shadow-[0_0_0_6px_#ffffff40]'
+                  } ${editing ? 'cursor-move' : ''} ${selected ? 'scale-110 ring-4 ring-orange-400' : ''} ${!editing && nudgeHotspots ? 'scale-125 ring-8 ring-orange-400/70 animate-bounce' : ''}`}
+                >
+                  {hotspot.style !== 'invisible' && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                  {hotspot.tooltipText && (
+                    <span className="pointer-events-none absolute left-1/2 top-full z-10 mt-3 w-max max-w-52 -translate-x-1/2 rounded-lg bg-[#171e16] px-3 py-2 text-left text-xs font-medium text-white shadow-lg">
+                      {sub(hotspot.tooltipText)}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
 
-            {step.callouts?.map((callout) => (
+            {step.callouts?.map((callout) => {
+              const selected = editing && selectedOverlay?.kind === 'callout' && selectedOverlay.id === callout.id;
+              return (
+                <div
+                  key={callout.id}
+                  onPointerDown={startDrag('callout', callout.id)}
+                  onClick={(e) => { if (editing) { e.stopPropagation(); onSelectOverlay?.({ kind: 'callout', id: callout.id }); } }}
+                  className={`absolute max-w-[42%] rounded-lg p-3 shadow-lg ${
+                    callout.theme === 'dark'
+                      ? 'bg-[#171e16] text-white'
+                      : callout.theme === 'brand'
+                        ? 'text-white'
+                        : 'bg-[#fdfcf7] text-slate-900'
+                  } ${editing ? (selected ? 'cursor-move ring-2 ring-orange-400' : 'cursor-move ring-1 ring-orange-300/60') : 'pointer-events-none'}`}
+                  style={{
+                    left: `${callout.x * 100}%`,
+                    top: `${callout.y * 100}%`,
+                    ...(callout.theme === 'brand' ? { background: design.primaryColor || '#b95030' } : {}),
+                  }}
+                >
+                  <p className="text-xs font-semibold">{sub(callout.title)}</p>
+                  {callout.body && <p className="mt-1 text-[10px] leading-relaxed opacity-80">{sub(callout.body)}</p>}
+                </div>
+              );
+            })}
+
+            {!editing && nudgeHotspots && (
               <div
-                key={callout.id}
-                onPointerDown={startDrag('callout', callout.id)}
-                className={`absolute max-w-[42%] rounded-lg p-3 shadow-lg ${
-                  callout.theme === 'dark'
-                    ? 'bg-[#171e16] text-white'
-                    : callout.theme === 'brand'
-                      ? 'text-white'
-                      : 'bg-[#fdfcf7] text-slate-900'
-                } ${editing ? 'cursor-move ring-1 ring-orange-300/60' : 'pointer-events-none'}`}
-                style={{
-                  left: `${callout.x * 100}%`,
-                  top: `${callout.y * 100}%`,
-                  ...(callout.theme === 'brand' ? { background: design.primaryColor || '#b95030' } : {}),
-                }}
+                role="status"
+                aria-live="polite"
+                className="pointer-events-none absolute bottom-4 left-1/2 z-20 -translate-x-1/2 rounded-full bg-[#171e16]/90 px-4 py-1.5 text-xs font-medium text-orange-100 shadow-lg"
               >
-                <p className="text-xs font-semibold">{sub(callout.title)}</p>
-                {callout.body && <p className="mt-1 text-[10px] leading-relaxed opacity-80">{sub(callout.body)}</p>}
+                Click the highlighted target to continue
               </div>
-            ))}
+            )}
           </div>
         </div>
       </div>

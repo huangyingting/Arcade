@@ -50,7 +50,10 @@ Open any interactive demo to enter the **Flow Studio**:
 - **Authenticated SaaS Recording (Chrome MV3 Extension)**: Install `extensions/chrome-recorder/` (see `/download`), generate a revocable `shr_cap_...` Capture Token in **Settings → Security**, and record real clicks inside logged-in web applications—automatically creating a private Flow with click-positioned hotspots.
 
 ### Canvas Editing & Power Features
-- **Drag-and-Drop Overlays**: Pick **Hotspot**, **Callout**, or **PII Blur Mask** from the canvas toolbar, click to place, and drag directly on the canvas to fine-tune positions.
+- **Drag-and-Drop Overlays, Direct Resize & Quick Authoring**:
+  - Pick **Hotspot**, **Callout**, or **PII Blur Mask** from the canvas toolbar, click to place, click any overlay to select, drag to reposition, drag the bottom-right corner handle on blur/highlight masks to resize, nudge with Arrow keys, or press `Delete` to remove.
+  - Press **`Ctrl+V` / `Cmd+V`** to paste a screenshot straight from your clipboard, or drag-and-drop image/MP4 files directly onto the canvas. Drag step thumbnails in the left Story rail to reorder or click **Duplicate step**.
+  - Click **Preview** in the studio header to test hotspots, branching, `{{variables}}`, and lead forms live before publishing, **Guide** to launch the interactive Coachmark tour, **`?`** for keyboard shortcuts, or **Share / QR** for direct links, `?autoplay=1` URLs, `<iframe>` embed snippets, and a locally generated SVG QR code.
 - **Hotspot & Chapter Branching**: Configure hotspots to advance to the next step, jump to a specific branch step, or open an external URL. Add multi-button CTA chapters for role-based branching.
 - **AI Copywriting, Vision Redaction & Video Transcription**:
   - Click **Vision copy** on any screenshot step to inspect the actual pixels with a multimodal Vision model and draft grounded step titles, tooltips, callouts, and voiceover scripts (respecting Workspace Brand Knowledge).
@@ -76,7 +79,7 @@ Build a storyboard from a brief (with Azure OpenAI) or derive one directly from 
 
 ![Showreel Launch Video Studio](images/05-video-studio.png)
 
-- **Scene Management**: Add, reorder, delete, and adjust per-scene **duration** and **layout archetype** (`Hero split`, `Browser spotlight`, `End card CTA`) from the left storyboard and right inspector.
+- **Scene Management & Manual Storyboards**: Create a Launch Video either from an AI brief or with **Manual 3-scene storyboard** (no LLM required). Add, reorder, delete, and adjust per-scene **duration** and **layout archetype** (`Hero split`, `Browser spotlight`, `End card CTA`), then click **Play all scenes** to preview pacing and synced voiceover clips before exporting MP4.
 - **Voiceover & Narration**: Select from multilingual voices (English, Chinese, Japanese, Korean), script each scene, and click **This scene** or **Narrate all** to synthesize real Azure Neural Speech (honoring workspace pronunciation rules).
 - **Background Music (BGM) with Auto-Ducking**: Upload an MP3/WAV track or pick one from the Media Library and adjust its volume. When narration is present, Showreel automatically ducks BGM volume underneath the voiceover and applies a smooth fade-out.
 - **Subtitles & Non-Destructive Languages**: Enable **Burn subtitles into video** for hard-coded captions, click **Download SRT subtitles** for external players, and save translated language variants under **AI & Languages** without overwriting your master script.
@@ -103,7 +106,7 @@ Compose multi-channel launch graphics from one consistent direction:
 ![Showreel Published Walkthrough Player](images/07-published-player.png)
 
 - Share `/share/<shareId>` directly; every shared Flow, Video, and Collection generates dynamic **OpenGraph / Twitter preview cards** (`/api/public/og/...`) for Slack, WeChat, Feishu, and LinkedIn.
-- Viewers can navigate via hotspots, Next/Previous buttons, keyboard arrows (`←` / `→`), or the collapsible **Outline** menu.
+- Viewers can navigate via hotspots, Next/Previous buttons, keyboard arrows (`←` / `→`), the collapsible **Outline** menu, **Autoplay** (`?autoplay=1`, advancing smoothly on step duration or voiceover completion), or **Fullscreen**. Clicking outside an active hotspot pulses the target hotspot with a subtle hint so viewers never get lost.
 - Embed cleanly into documentation or marketing sites with **`?embed=1`** (hides page chrome and emits `showreel:resize` `postMessage` height updates) and optional step anchors (`?step=2`).
 - Configure **Access controls** under the **Share** tab of Flows, Videos, and Collections:
   - **Password protection** (sets a signed HttpOnly viewer cookie; protects media, analytics, and lead forms until unlocked),

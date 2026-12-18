@@ -72,7 +72,7 @@ Online payment checkout (Stripe) and enterprise SAML/SCIM IdP provisioning are *
 npm run lint          # Prisma generate, Next route/TypeScript validation & whitespace checks
 npm run build
 npm run extension:build
-npm test              # 50 automated tests across 7 suites (upgrade, engine, e2e, platform, selfhost, security, ai)
+npm test              # 53 automated tests across 8 suites (upgrade, engine, e2e, platform, selfhost, security, ai, ux)
 # Optional: exercises configured paid providers against a public website you may capture.
 npm run test:providers -- https://your-public-website.example
 ```
