@@ -9,11 +9,11 @@ import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import { chromium } from 'playwright';
 import {
-  callAzureOpenAiJson, callAzureOpenAiChat, synthesizeSpeechAudio,
+  callAzureOpenAiJson, callAzureOpenAiChat, callVisionJson, synthesizeSpeechAudio, transcribeWorkspaceMedia,
 } from '../src/lib/production-engine/ai-provider';
 import { crawlAndCaptureWebsite } from '../src/lib/production-engine/live-crawler';
 import {
-  escapeHtml, renderFlowVideoOrGif, renderPromptVideoMp4, renderVisualCardExport,
+  escapeHtml, extractVideoKeyframes, renderFlowVideoOrGif, renderPromptVideoMp4, renderVisualCardExport,
 } from '../src/lib/production-engine/media-renderer';
 import { fetchPublicResource, isPublicAddress, parsePublicUrl, resolvePublicUrl } from '../src/lib/production-engine/public-network';
 import { ProductionError, probeDuration, readScopedAsset, runMediaCommand } from '../src/lib/production-engine/runtime';
@@ -25,8 +25,13 @@ import { sceneLayout, type SceneArchetype } from '../src/lib/production-engine/s
 
 const root = path.resolve('tests', `.engine-storage-${randomUUID()}`);
 const originalFetch = globalThis.fetch;
-const envNames = ['SHOWREEL_STORAGE_DIR', 'AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_API_KEY',
-  'AZURE_OPENAI_DEPLOYMENT', 'AZURE_SPEECH_KEY', 'AZURE_SPEECH_REGION', 'AZURE_SPEECH_VOICE'];
+const envNames = [
+  'SHOWREEL_STORAGE_DIR', 'AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_API_KEY',
+  'AZURE_OPENAI_DEPLOYMENT', 'AZURE_OPENAI_WHISPER_DEPLOYMENT', 'AZURE_SPEECH_KEY',
+  'AZURE_SPEECH_REGION', 'AZURE_SPEECH_VOICE', 'OPENAI_API_KEY', 'OPENAI_BASE_URL',
+  'OPENAI_MODEL', 'OPENAI_VISION_MODEL', 'OPENAI_TTS_BASE_URL', 'OPENAI_TTS_API_KEY',
+  'OPENAI_TTS_MODEL', 'OPENAI_STT_BASE_URL', 'OPENAI_STT_API_KEY', 'OPENAI_STT_MODEL',
+];
 const originalEnv = Object.fromEntries(envNames.map((key) => [key, process.env[key]]));
 const scoped = <T>(callback: () => T) => withWorkspaceStorage('workspace-a', callback);
 const hasCode = (code: string, status?: number) => (error: unknown) =>
@@ -508,5 +513,124 @@ test('CJK rendering, BGM ducking, PII blur masks, visual layouts, ZIP bundling a
     await assert.rejects(driver.getObject('ws-1/files/test.txt'), hasCode('ASSET_UNAVAILABLE', 404));
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('OpenAI-compatible LLM, Vision, TTS, Whisper STT, and FFmpeg keyframe extraction work without Azure', async () => {
+  // Ensure Azure credentials are absent so OpenAI-compatible path is exercised exclusively
+  delete process.env.AZURE_OPENAI_ENDPOINT;
+  delete process.env.AZURE_OPENAI_API_KEY;
+  delete process.env.AZURE_OPENAI_DEPLOYMENT;
+  delete process.env.AZURE_OPENAI_WHISPER_DEPLOYMENT;
+  delete process.env.AZURE_SPEECH_KEY;
+  delete process.env.AZURE_SPEECH_REGION;
+
+  process.env.OPENAI_API_KEY = 'sk-test-local';
+  process.env.OPENAI_BASE_URL = 'http://127.0.0.1:11434/v1';
+  process.env.OPENAI_MODEL = 'qwen2.5:14b';
+  process.env.OPENAI_VISION_MODEL = 'gpt-4o-mini-vision';
+  process.env.OPENAI_TTS_MODEL = 'gpt-4o-mini-tts';
+  process.env.OPENAI_STT_MODEL = 'whisper-1';
+
+  const audioFixture = path.join(root, 'openai-tts.mp3');
+  await runMediaCommand('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=0.6', '-c:a', 'libmp3lame', audioFixture]);
+  const audioBytes = await fs.readFile(audioFixture);
+
+  const mp4Fixture = path.join(root, 'sample-clip.mp4');
+  await runMediaCommand('ffmpeg', [
+    '-v', 'error', '-y',
+    '-f', 'lavfi', '-i', 'color=c=#1f281d:s=320x180:d=1.5',
+    '-f', 'lavfi', '-i', 'sine=frequency=520:duration=1.5',
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', mp4Fixture,
+  ]);
+
+  let visionModelUsed = '';
+  let sawImagePart = false;
+  let ttsVoiceUsed = '';
+  let sttCalled = false;
+
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.endsWith('/chat/completions')) {
+      const payload = JSON.parse(String(init?.body || '{}'));
+      const userContent = payload.messages?.[1]?.content;
+      if (Array.isArray(userContent)) {
+        visionModelUsed = payload.model;
+        sawImagePart = userContent.some((p: any) => p.type === 'image_url' && String(p.image_url?.url).startsWith('data:image/png;base64,'));
+        return new Response(JSON.stringify({
+          choices: [{ message: { content: '```json\n{"regions":[{"label":"API Key","x":0.1,"y":0.2,"width":0.3,"height":0.06}]}\n```' } }],
+        }), { headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '```json\n{"headline":"Grounded Headline"}\n```' } }],
+      }), { headers: { 'content-type': 'application/json' } });
+    }
+    if (u.endsWith('/audio/speech')) {
+      const payload = JSON.parse(String(init?.body || '{}'));
+      ttsVoiceUsed = payload.voice;
+      return new Response(audioBytes, { headers: { 'content-type': 'audio/mpeg' } });
+    }
+    if (u.endsWith('/audio/transcriptions')) {
+      sttCalled = true;
+      return new Response(JSON.stringify({
+        text: 'First open settings. Then invite your team.',
+        language: 'en',
+        duration: 1.5,
+        segments: [
+          { start: 0.0, end: 0.7, text: 'First open settings.' },
+          { start: 0.7, end: 1.5, text: 'Then invite your team.' },
+        ],
+      }), { headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`Unexpected URL: ${u}`);
+  };
+
+  try {
+    // 1. OpenAI-compatible JSON (strips markdown ```json fences)
+    const chatRes = await callAzureOpenAiJson<{ headline: string }>('Return JSON', 'Write a headline');
+    assert.equal(chatRes.provider, 'openai-compatible');
+    assert.equal(chatRes.model, 'qwen2.5:14b');
+    assert.equal(chatRes.data.headline, 'Grounded Headline');
+
+    // 2. Multimodal Vision JSON uses OPENAI_VISION_MODEL and attaches image_url part
+    const visionRes = await callVisionJson<{ regions: Array<{ label: string; x: number; y: number; width: number; height: number }> }>(
+      'Find PII',
+      'Scan image',
+      ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='],
+    );
+    assert.equal(visionModelUsed, 'gpt-4o-mini-vision');
+    assert.equal(sawImagePart, true);
+    assert.equal(visionRes.data.regions.length, 1);
+    assert.equal(visionRes.data.regions[0].label, 'API Key');
+
+    // 3. OpenAI-compatible TTS + real MP4 Whisper transcription + FFmpeg keyframe extraction
+    await scoped(async () => {
+      const tts = await synthesizeSpeechAudio('Hello Showreel', 'ava-natural');
+      assert.equal(tts.provider, 'openai-tts');
+      assert.equal(ttsVoiceUsed, 'coral');
+      assert.ok(tts.durationSec >= 0.5);
+
+      const mp4Url = await writeAsset('files', await fs.readFile(mp4Fixture), 'mp4');
+      const transcript = await transcribeWorkspaceMedia(mp4Url, { language: 'en' });
+      assert.equal(sttCalled, true);
+      assert.equal(transcript.provider, 'openai-whisper');
+      assert.equal(transcript.segments.length, 2);
+      assert.match(transcript.text, /invite your team/);
+
+      const frames = await extractVideoKeyframes(mp4Url, [0.25, 1.1]);
+      assert.equal(frames.length, 2);
+      for (const frameUrl of frames) {
+        assert.match(frameUrl, /^\/api\/media\/workspace-a\/captures\/.*\.png$/);
+        const png = await readScopedAsset(frameUrl);
+        assert.equal(png.subarray(1, 4).toString(), 'PNG');
+        assert.equal(png.readUInt32BE(16), 320);
+        assert.equal(png.readUInt32BE(20), 180);
+      }
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const key of ['OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL', 'OPENAI_VISION_MODEL', 'OPENAI_TTS_MODEL', 'OPENAI_STT_MODEL']) {
+      delete process.env[key];
+    }
   }
 });

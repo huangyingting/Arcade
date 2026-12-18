@@ -52,6 +52,10 @@ Open any interactive demo to enter the **Flow Studio**:
 ### Canvas Editing & Power Features
 - **Drag-and-Drop Overlays**: Pick **Hotspot**, **Callout**, or **PII Blur Mask** from the canvas toolbar, click to place, and drag directly on the canvas to fine-tune positions.
 - **Hotspot & Chapter Branching**: Configure hotspots to advance to the next step, jump to a specific branch step, or open an external URL. Add multi-button CTA chapters for role-based branching.
+- **AI Copywriting, Vision Redaction & Video Transcription**:
+  - Click **Vision copy** on any screenshot step to inspect the actual pixels with a multimodal Vision model and draft grounded step titles, tooltips, callouts, and voiceover scripts (respecting Workspace Brand Knowledge).
+  - Click **Auto-blur PII** on any screenshot step to detect visible emails, API keys, phone numbers, or customer financials and place editable PII blur masks automatically.
+  - On uploaded **MP4** steps, click **Transcribe MP4** (Whisper STT) to generate the spoken script, or **Auto-split steps** to extract FFmpeg keyframes per transcript beat and convert a screen recording into interactive screenshot steps automatically.
 - **PII Redaction & Pan/Zoom**: Use **PII Blur Masks** to redact sensitive customer names, prices, or keys (applied consistently across the editor, public player, guide, and MP4/GIF exports). Enable **Pan & Zoom** per step to spotlight specific UI regions.
 - **Custom Lead Forms**: Convert any Chapter step into a consented lead capture form with selectable fields (`Work email`, `Full name`, `Company`, `Role`), custom submit label, and optional skip button.
 - **Dynamic Variables (`{{key}}`)**: Define variables under **Theme → Dynamic variables** (e.g., `company = your team`) and use `{{company}}` in titles, callouts, or tooltips. Override them per recipient via share URL query parameters such as `?company=Acme`.

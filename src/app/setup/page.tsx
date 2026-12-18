@@ -13,7 +13,10 @@ type SetupState = {
     database: boolean;
     storage: string;
     ai: boolean;
+    aiProvider?: string | null;
     speech: boolean;
+    speechProvider?: string | null;
+    stt?: boolean;
     googleOAuth: boolean;
     email: boolean;
   };
@@ -170,8 +173,9 @@ export default function SetupWizardPage() {
                   {[
                     ['Database connection', true, 'Connected'],
                     ['Private media storage', true, state.readiness.storage === 's3' ? 'S3-compatible object storage' : 'Local private disk'],
-                    ['Azure OpenAI (storyboards, refine, translate)', state.readiness.ai, state.readiness.ai ? 'Configured' : 'Optional · not configured'],
-                    ['Azure Neural Speech (voiceover)', state.readiness.speech, state.readiness.speech ? 'Configured' : 'Optional · not configured'],
+                    ['LLM & Vision AI (storyboards, refine, PII scan)', state.readiness.ai, state.readiness.ai ? `Configured (${state.readiness.aiProvider || 'active'})` : 'Optional · not configured'],
+                    ['Neural Speech TTS (voiceover)', state.readiness.speech, state.readiness.speech ? `Configured (${state.readiness.speechProvider || 'active'})` : 'Optional · not configured'],
+                    ['Whisper Speech-to-Text (video split)', Boolean(state.readiness.stt), state.readiness.stt ? 'Configured' : 'Optional · not configured'],
                     ['Google OAuth sign-in', state.readiness.googleOAuth, state.readiness.googleOAuth ? 'Configured' : 'Optional · not configured'],
                     ['Outbound email delivery', state.readiness.email, state.readiness.email ? 'Configured' : 'Manual invitation links'],
                   ].map(([label, ok, detail]) => (

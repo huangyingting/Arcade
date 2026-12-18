@@ -49,14 +49,14 @@ Open **`/setup`** (or use `npm run bootstrap:admin -- --email you@your-domain.ex
 
 | Capability | Implementation |
 |---|---|
-| Interactive demos | Blank drafts, public-site captures, batch uploads, or the MV3 Chrome Recorder Extension (`extensions/chrome-recorder/`). Draggable hotspots/callouts/PII blur masks, Pan & Zoom, branching, dynamic `{{variables}}`, custom multi-field lead forms, Draft/Published dual-track snapshots, Undo/Redo, version history, MP4/GIF exports, and Markdown/HTML/PDF guides. |
-| Launch films | Configured Azure OpenAI (grounded in Workspace Brand Knowledge) or direct derivation from Interactive Demos. Full scene editing, narrate-all neural speech, BGM upload with auto-ducking, burned subtitles + SRT download, non-destructive language variants, and sync or queued background MP4 renders (720p/1080p). |
+| Interactive demos | Blank drafts, public-site captures, batch uploads, or the MV3 Chrome Recorder Extension (`extensions/chrome-recorder/`). Draggable hotspots/callouts/PII blur masks, Vision AI screenshot copywriting & auto-PII blur detection, Whisper MP4 transcription & auto-splitting into screenshot steps, Pan & Zoom, branching, dynamic `{{variables}}`, custom multi-field lead forms, Draft/Published dual-track snapshots, Undo/Redo, version history, MP4/GIF exports, and Markdown/HTML/PDF guides. |
+| Launch films | Configured OpenAI-compatible LLM (OpenAI, OpenRouter, DeepSeek, Bailian, Ollama, vLLM) or Azure OpenAI (grounded in Workspace Brand Knowledge), or direct derivation from Interactive Demos. Full scene editing, narrate-all neural speech (Azure Speech or OpenAI-compatible TTS), BGM upload with auto-ducking, burned subtitles + SRT download, non-destructive language variants, and sync or queued background MP4 renders (720p/1080p). |
 | Campaign visuals | User-authored, captured, or derived from Interactive Demos; 5 layout templates, 28+ size presets, PNG/MP4 export, and one-click ZIP batch export of all canvases. |
 | Brand kits & knowledge | Actual extracted colors, typography, and imagery; Workspace Brand Knowledge entries are injected into AI generation, copy refinement, and translation prompts. |
 | Collections & distribution | Ordered collections of published demos/videos, dynamic OG/SEO preview cards, `?embed=1` clean embed mode, password/email-domain/expiry/`noindex`/`allowEmbed` share controls, and multilingual audio playback. |
 | Teams, analytics & operations | Workspace RBAC (`OWNER`/`ADMIN`/`EDITOR`/`VIEWER`), `TEAM_ONLY` private teams, one-step workspace-bound invitations, platform account admin (`/admin/users`), review comments, step-by-step drop-off funnels, lead follow-up, Inbox notifications, HMAC-signed Outbound Webhooks (JSON/Slack/Feishu/HubSpot), Audit Log, Media Library, Orphan Media GC, S3/R2 storage driver, and optional monthly usage quotas. |
 
-Azure OpenAI, Azure Speech, Google sign-in, S3/R2 object storage, and email delivery (HTTPS webhook or Resend) are optional, explicitly configured services. Missing providers return actionable errors, never stock output. The UI supports English, Simplified Chinese, Japanese, and Korean via a reactive `useI18n()` switcher.
+OpenAI-compatible providers (OpenAI, OpenRouter, DeepSeek, Bailian, local Ollama/vLLM), Azure OpenAI, OpenAI-compatible TTS/Whisper, Azure Speech, Google sign-in, S3/R2 object storage, and email delivery (HTTPS webhook or Resend) are optional, explicitly configured services. Missing providers return actionable errors, never stock output. The UI supports English, Simplified Chinese, Japanese, and Korean via a reactive `useI18n()` switcher.
 
 Online payment checkout (Stripe) and enterprise SAML/SCIM IdP provisioning are **not implemented integrations**. The Chrome MV3 recorder extension lives in `extensions/chrome-recorder/` (`npm run extension:build`) for unpacked or internal enterprise loading.
 
@@ -72,7 +72,7 @@ Online payment checkout (Stripe) and enterprise SAML/SCIM IdP provisioning are *
 npm run lint          # Prisma generate, Next route/TypeScript validation & whitespace checks
 npm run build
 npm run extension:build
-npm test              # 46 automated tests across 6 suites (upgrade, engine, e2e, platform, selfhost, security)
+npm test              # 50 automated tests across 7 suites (upgrade, engine, e2e, platform, selfhost, security, ai)
 # Optional: exercises configured paid providers against a public website you may capture.
 npm run test:providers -- https://your-public-website.example
 ```

@@ -61,6 +61,10 @@ describe('production product contract against an isolated database', { concurren
       ...process.env, NODE_ENV: 'production', DATABASE_URL: url, NEXTAUTH_URL: base,
       NEXTAUTH_SECRET: randomBytes(48).toString('base64url'), SHOWREEL_STORAGE_DIR: path.join(temp, 'storage'),
       AZURE_OPENAI_ENDPOINT: '', AZURE_OPENAI_API_KEY: '', AZURE_OPENAI_DEPLOYMENT: '',
+      AZURE_OPENAI_WHISPER_DEPLOYMENT: '',
+      OPENAI_API_KEY: '', OPENAI_BASE_URL: '', OPENAI_MODEL: '', OPENAI_VISION_MODEL: '',
+      OPENAI_TTS_API_KEY: '', OPENAI_TTS_BASE_URL: '', OPENAI_TTS_MODEL: '',
+      OPENAI_STT_API_KEY: '', OPENAI_STT_BASE_URL: '', OPENAI_STT_MODEL: '',
       AZURE_SPEECH_KEY: '', AZURE_SPEECH_REGION: '', EMAIL_DELIVERY_URL: '', EMAIL_DELIVERY_TOKEN: '',
       GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '',
     };

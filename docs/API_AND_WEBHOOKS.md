@@ -42,7 +42,7 @@ All authenticated routes enforce origin checks, JSON size bounds, database sessi
 - `GET / POST /api/flows`, `GET / PATCH / DELETE /api/flows/:pid`
   - `PATCH` supports `expectedVersion` (optimistic locking → `409`), `draftOnly: true` (keeps `publishedSnapshotJson` unchanged), `publishSnapshot: true` (promotes draft to live), `restoreVersionId`, and `shareSettings`.
 - `POST /api/flows/:pid/duplicate`, `POST /api/flows/:pid/derive` (`{ target: "video" | "visuals", enhanceWithAi? }`)
-- `POST /api/flows/:pid/capture`, `POST /api/flows/:pid/ai-generate`, `POST /api/flows/:pid/translate`, `POST /api/flows/:pid/export-video` (`mp4` | `gif`)
+- `POST /api/flows/:pid/capture`, `POST /api/flows/:pid/ai-generate`, `POST /api/flows/:pid/ai-vision` (`mode: 'author' | 'redact-pii'`), `POST /api/flows/:pid/transcribe` (`mode: 'caption' | 'split-steps'`), `POST /api/flows/:pid/translate`, `POST /api/flows/:pid/export-video` (`mp4` | `gif`)
 - `POST /api/flows/ingest-recording` — Chrome MV3 extension ingestion endpoint.
 - `GET / POST /api/prompt-videos`, `GET / PATCH / DELETE /api/prompt-videos/:pid`, `POST /api/prompt-videos/:pid/duplicate`
 - `POST /api/prompt-videos/:pid/chat`, `POST /api/prompt-videos/:pid/narration` (`sceneId` or `"ALL"`), `POST /api/prompt-videos/:pid/translate`, `POST /api/prompt-videos/:pid/export` (`720p` | `1080p`, `captionsEnabled`, returns `srt`)
