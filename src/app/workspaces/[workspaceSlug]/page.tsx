@@ -8,6 +8,7 @@ import {
   Palette, Loader2, Globe, Aperture, Copy, Archive, Trash2, Bookmark, Link2,
 } from 'lucide-react';
 import { WorkspaceShell } from '@/components/workspace/WorkspaceShell';
+import { GettingStartedChecklist } from '@/components/workspace/GettingStartedChecklist';
 import { requestJson, errorMessage } from '@/lib/client';
 import { useI18n } from '@/lib/i18n';
 import type { AssetSummary, Capabilities, WorkspaceData } from '@/types/product';
@@ -34,6 +35,7 @@ export default function WorkspaceHome({ params }: { params: Promise<{ workspaceS
   const [name, setName] = useState('');
   const [durationSec, setDurationSec] = useState(30);
   const [aspectRatio, setAspectRatio] = useState('16:9');
+  const [videoMode, setVideoMode] = useState<'ai' | 'manual'>('ai');
   const [brandKitId, setBrandKitId] = useState('');
   const [teamId, setTeamId] = useState('');
   const [filter, setFilter] = useState('all');
@@ -59,7 +61,11 @@ export default function WorkspaceHome({ params }: { params: Promise<{ workspaceS
     Promise.all([
       requestJson<{ workspace: WorkspaceData }>(`/api/workspaces/${workspaceSlug}`, { signal: controller.signal }),
       requestJson<Capabilities>('/api/capabilities', { signal: controller.signal }),
-    ]).then(([data, caps]) => { setWorkspace(data.workspace); setCapabilities(caps); }).catch((e) => { if (!controller.signal.aborted) setError(errorMessage(e)); });
+    ]).then(([data, caps]) => {
+      setWorkspace(data.workspace);
+      setCapabilities(caps);
+      if (caps.ai === false) setVideoMode('manual');
+    }).catch((e) => { if (!controller.signal.aborted) setError(errorMessage(e)); });
     return () => controller.abort();
   }, [workspaceSlug]);
 
@@ -101,7 +107,17 @@ export default function WorkspaceHome({ params }: { params: Promise<{ workspaceS
     try {
       const endpoint = mode === 'demo' ? 'flows' : mode === 'video' ? 'prompt-videos' : mode === 'visuals' ? 'visual-projects' : 'collections';
       const data = await requestJson<{ flow?: AssetSummary; video?: AssetSummary; project?: AssetSummary; collection?: AssetSummary }>(`/api/${endpoint}`, {
-        method: 'POST', body: JSON.stringify({ workspaceSlug, name: name || undefined, prompt, sourceUrl: sourceUrl || undefined, brandKitId: brandKitId || undefined, teamId: teamId || undefined, durationSec, aspectRatio }),
+        method: 'POST', body: JSON.stringify({
+          workspaceSlug,
+          name: name || undefined,
+          prompt,
+          sourceUrl: sourceUrl || undefined,
+          brandKitId: brandKitId || undefined,
+          teamId: teamId || undefined,
+          durationSec,
+          aspectRatio,
+          ...(mode === 'video' ? { mode: videoMode } : {}),
+        }),
       });
       const asset = data.flow || data.video || data.project || data.collection;
       if (!asset) throw new Error('No project was returned. Please retry.');
@@ -163,6 +179,10 @@ export default function WorkspaceHome({ params }: { params: Promise<{ workspaceS
           </div>
         </div>
 
+        {workspace && canEdit && (
+          <GettingStartedChecklist workspaceSlug={workspaceSlug} workspace={workspace} />
+        )}
+
         {canEdit && (
           <section id="create" className="scroll-mt-5 overflow-hidden rounded-2xl border border-slate-300 bg-[#fdfcf7]">
             <div role="tablist" aria-label="Project type" className="flex gap-7 overflow-x-auto border-b border-slate-200 px-6 md:px-8">
@@ -175,8 +195,20 @@ export default function WorkspaceHome({ params }: { params: Promise<{ workspaceS
                   <label className={mode === 'collection' ? 'sm:col-span-2' : ''}><span className="field-label">Project name {mode !== 'collection' && <span className="font-normal text-slate-400">(optional)</span>}</span><input className="field" value={name} onChange={(e) => setName(e.target.value)} required={mode === 'collection'} maxLength={200} placeholder="Give this story a name" /></label>
                   {mode !== 'collection' && <label><span className="field-label">Website <span className="font-normal text-slate-400">(optional)</span></span><input className="field" type="url" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://your-product.com" maxLength={2000} /></label>}
                 </div>
-                {['video', 'visuals'].includes(mode) && <label className="block"><span className="field-label">{mode === 'video' ? 'Creative brief' : 'Headline or campaign message'}</span><textarea className="field min-h-28" value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={mode === 'video' ? 'Who is this for? What should they remember? Describe the story you want to tell.' : 'The message you want your audience to see.'} required maxLength={5000} /></label>}
-                {mode === 'video' && <div className="flex flex-wrap gap-4"><label><span className="field-label">Format</span><select className="field" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)}><option>16:9</option><option>9:16</option><option>1:1</option></select></label><label><span className="field-label">Length</span><select className="field" value={durationSec} onChange={(e) => setDurationSec(Number(e.target.value))}><option value={15}>15 seconds</option><option value={30}>30 seconds</option><option value={60}>60 seconds</option></select></label></div>}
+                {['video', 'visuals'].includes(mode) && <label className="block"><span className="field-label">{mode === 'video' ? (videoMode === 'manual' ? 'Opening summary (optional)' : 'Creative brief') : 'Headline or campaign message'}</span><textarea className="field min-h-28" value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={mode === 'video' ? 'Who is this for? What should they remember? Describe the story you want to tell.' : 'The message you want your audience to see.'} required={mode === 'visuals' || (mode === 'video' && videoMode === 'ai')} maxLength={5000} /></label>}
+                {mode === 'video' && (
+                  <div className="flex flex-wrap items-end gap-4">
+                    <label>
+                      <span className="field-label">Creation mode</span>
+                      <select className="field" value={videoMode} onChange={(e) => setVideoMode(e.target.value as 'ai' | 'manual')}>
+                        <option value="ai" disabled={capabilities?.ai === false}>AI storyboard{capabilities?.ai === false ? ' (AI not configured)' : ''}</option>
+                        <option value="manual">Manual 3-scene storyboard (no AI required)</option>
+                      </select>
+                    </label>
+                    <label><span className="field-label">Format</span><select className="field" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)}><option>16:9</option><option>9:16</option><option>1:1</option></select></label>
+                    <label><span className="field-label">Length</span><select className="field" value={durationSec} onChange={(e) => setDurationSec(Number(e.target.value))}><option value={15}>15 seconds</option><option value={30}>30 seconds</option><option value={60}>60 seconds</option></select></label>
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-4">
                   {mode !== 'collection' && !!workspace?.brandKits.length && (
                     <label className="min-w-48 flex-1"><span className="field-label">Brand kit</span><select className="field" value={brandKitId} onChange={(e) => setBrandKitId(e.target.value)}><option value="">Default brand kit</option>{workspace.brandKits.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label>
@@ -186,8 +218,8 @@ export default function WorkspaceHome({ params }: { params: Promise<{ workspaceS
                   )}
                 </div>
                 {error && <p role="alert" className="status-error">{error}</p>}
-                {mode === 'video' && capabilities?.ai === false && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">AI storyboarding needs an OpenAI-compatible or Azure OpenAI connection. You can still derive a Launch Video directly from any Interactive Demo.</p>}
-                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4"><p className="flex items-center gap-2 text-[11px] text-slate-500"><span className="h-1.5 w-1.5 rounded-full bg-[#798e61]" />Private draft. You decide when to publish.</p><button className="btn-primary" disabled={busy || (mode === 'video' && capabilities?.ai === false)}>{busy ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}{busy ? (sourceUrl ? 'Capturing your website…' : 'Creating your project…') : active.action}</button></div>
+                {mode === 'video' && capabilities?.ai === false && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">AI storyboarding needs an OpenAI-compatible or Azure OpenAI connection. Using <strong>Manual 3-scene storyboard</strong> so you can add screenshots, edit scenes, narrate, and render MP4 without AI—or derive a film directly from any Interactive Demo.</p>}
+                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4"><p className="flex items-center gap-2 text-[11px] text-slate-500"><span className="h-1.5 w-1.5 rounded-full bg-[#798e61]" />Private draft. You decide when to publish.</p><button className="btn-primary" disabled={busy || (mode === 'video' && videoMode === 'ai' && capabilities?.ai === false)}>{busy ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}{busy ? (sourceUrl ? 'Capturing your website…' : 'Creating your project…') : (mode === 'video' && videoMode === 'manual' ? 'Create manual storyboard' : active.action)}</button></div>
               </form>
               <div aria-hidden="true" className="art-grid relative hidden flex-col items-center justify-center overflow-hidden border-l border-slate-200 bg-[#edeee2] p-8 lg:flex"><div className="absolute top-6 left-6 font-mono text-[9px] text-slate-400">STUDIO / {mode.toUpperCase()}</div><div className="relative grid h-32 w-32 place-items-center rounded-full border border-slate-400"><div className="absolute inset-3 rounded-full border border-slate-300" /><active.icon size={43} strokeWidth={1} className="text-slate-700" /><span className="absolute right-1 top-3 h-4 w-4 rounded-full bg-indigo-500" /></div><p className="absolute bottom-6 left-6 right-6 font-mono text-[9px] uppercase tracking-widest text-slate-500">Create with intention.<br />Publish with confidence.</p></div>
             </div>

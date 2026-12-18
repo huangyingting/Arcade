@@ -94,6 +94,7 @@ export interface FlowStep {
   mediaUrl?: string;
   mediaWidth: number;
   mediaHeight: number;
+  durationSec?: number;
   trimStartSec?: number;
   trimEndSec?: number;
   playbackRate?: number;

@@ -1,9 +1,10 @@
 'use client';
 
-import { use, useEffect, useState } from 'react';
+import { use, useEffect, useRef, useState } from 'react';
 import {
-  Download, Film, Send, Volume2, Loader2, Globe, Upload, Play, Palette,
+  Download, Film, Send, Volume2, Loader2, Globe, Upload, Play, Pause, Palette,
   Plus, Trash2, ArrowUp, ArrowDown, Music, Subtitles, MessageSquare, FolderOpen, Clock,
+  Compass, Keyboard, Share2,
 } from 'lucide-react';
 import { requestJson, errorMessage } from '@/lib/client';
 import { StudioHeader } from '@/components/studio/StudioHeader';
@@ -11,8 +12,16 @@ import { VideoScenePreview } from '@/components/studio/VideoScenePreview';
 import { CommentsDrawer } from '@/components/studio/CommentsDrawer';
 import { MediaLibraryPicker } from '@/components/studio/MediaLibraryPicker';
 import { ShareAccessPanel, type ShareSettingsSummary } from '@/components/studio/ShareAccessPanel';
+import { ShareEmbedModal } from '@/components/studio/ShareEmbedModal';
+import { CoachmarkTour, ShortcutsModal, type TourStep } from '@/components/studio/CoachmarkTour';
 import type { PromptVideoDesignValues, VideoSceneArchetype, VideoTimeline } from '@/types/domain';
 import { ELEVENLABS_VOICES, TRANSLATION_LOCALES } from '@/types/domain';
+
+const VIDEO_TOUR_STEPS: TourStep[] = [
+  { target: 'video-rail', title: 'Storyboard scene rail', body: 'Add, reorder, or remove scenes on the left. Each scene controls its own duration, screenshot, and layout archetype.' },
+  { target: 'video-stage', title: 'Live storyboard playback', body: 'Click Play all scenes to preview pacing and synced narration across your entire sequence before running an FFmpeg export.', tip: 'You can switch back and forth between Composition preview and your latest rendered MP4.' },
+  { target: 'video-inspector', title: 'Voiceover, BGM & Export', body: 'Edit headlines, attach screenshots, upload auto-ducked background music, translate non-destructively, and export 720p/1080p MP4 with optional burned subtitles.' },
+];
 
 type Scene = { sceneId: string; sceneNumber: number; title: string; archetype: VideoSceneArchetype; screenshotUrl?: string; durationSec: number; startSec: number };
 type ExportItem = { id: string; fileUrl: string; fileSize: string; resolution: string; fps: number; status: string; createdAt: string };
@@ -73,6 +82,14 @@ export default function VideoEditor({ params }: { params: Promise<{ pid: string 
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [mediaFilter, setMediaFilter] = useState<'image' | 'audio' | null>(null);
   const [activeJob, setActiveJob] = useState<{ id: string; status: string; progress: number; phase: string } | null>(null);
+  const [playingPreview, setPlayingPreview] = useState(false);
+  const [previewElapsed, setPreviewElapsed] = useState(0);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const previewAudioRef = useRef<HTMLAudioElement>(null);
+  const lastPlayedSceneId = useRef('');
 
   const active = scenes[index] || null;
   const fields = active ? values.scenes[active.sceneId] || {} : {};
@@ -98,6 +115,67 @@ export default function VideoEditor({ params }: { params: Promise<{ pid: string 
     const listener = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); };
     window.addEventListener('beforeunload', listener); return () => window.removeEventListener('beforeunload', listener);
   }, [dirty]);
+
+  // Keyboard shortcuts: Ctrl+S save, Space play/pause preview, ? shortcuts
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const inField = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's' && canEdit) {
+        e.preventDefault();
+        void run('Saving', () => save());
+      } else if (e.key === '?' && !inField) {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+      } else if (e.key === ' ' && !inField && scenes.length > 0 && !showRendered) {
+        e.preventDefault();
+        setPlayingPreview((p) => !p);
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  // Client-side storyboard playback engine (steps through scenes by durationSec + plays synced narration)
+  useEffect(() => {
+    if (!playingPreview || !scenes.length) {
+      previewAudioRef.current?.pause();
+      lastPlayedSceneId.current = '';
+      return;
+    }
+    const totalSec = scenes.reduce((sum, s) => sum + Math.max(0.5, s.durationSec || 4), 0);
+    const startWall = Date.now() - previewElapsed * 1000;
+    const timer = setInterval(() => {
+      const elapsed = (Date.now() - startWall) / 1000;
+      if (elapsed >= totalSec) {
+        setPreviewElapsed(0);
+        setPlayingPreview(false);
+        return;
+      }
+      setPreviewElapsed(elapsed);
+      let cursor = 0;
+      for (let i = 0; i < scenes.length; i++) {
+        const dur = Math.max(0.5, scenes[i].durationSec || 4);
+        if (elapsed >= cursor && elapsed < cursor + dur) {
+          setIndex(i);
+          const sc = scenes[i];
+          if (lastPlayedSceneId.current !== sc.sceneId) {
+            lastPlayedSceneId.current = sc.sceneId;
+            const clip = timeline?.voiceoverTrack.find((v) => v.sceneId === sc.sceneId);
+            if (previewAudioRef.current) {
+              previewAudioRef.current.pause();
+              if (clip?.audioUrl) {
+                previewAudioRef.current.src = clip.audioUrl;
+                void previewAudioRef.current.play().catch(() => undefined);
+              }
+            }
+          }
+          break;
+        }
+        cursor += dur;
+      }
+    }, 100);
+    return () => clearInterval(timer);
+  }, [playingPreview, scenes, timeline]);
 
   // Poll background render job if queued
   useEffect(() => {
@@ -215,6 +293,9 @@ export default function VideoEditor({ params }: { params: Promise<{ pid: string 
         onPublish={() => run('Publishing', () => save(video?.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED'))}
         shareUrl={shareUrl}
       >
+        <button type="button" onClick={() => { setTourStep(0); setTourOpen((v) => !v); }} className="btn-secondary !min-h-10 !px-3 !text-xs" title="Toggle interactive guide"><Compass size={13} /> Guide</button>
+        <button type="button" onClick={() => setShortcutsOpen(true)} aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" className="rounded p-2 text-slate-300 hover:bg-slate-800"><Keyboard size={14} /></button>
+        <button type="button" onClick={() => setShareOpen(true)} className="btn-secondary !min-h-10 !px-3 !text-xs"><Share2 size={13} /> Share / QR</button>
         <button className="btn-secondary !min-h-10 !text-xs" onClick={() => setCommentsOpen(true)}><MessageSquare size={13} /> Comments</button>
         <button className="btn-secondary !min-h-10 !text-xs" onClick={() => setTab('export')}><Download size={13} /> Export</button>
       </StudioHeader>
@@ -229,7 +310,7 @@ export default function VideoEditor({ params }: { params: Promise<{ pid: string 
       </div>
 
       <main id="main-content" className="studio-layout">
-        <aside className="studio-panel border-b lg:border-b-0 lg:border-r">
+        <aside data-tour="video-rail" className="studio-panel border-b lg:border-b-0 lg:border-r">
           <div className="flex items-center justify-between">
             <h2 className="studio-label">Storyboard / {scenes.length} scenes</h2>
             {canEdit && <button aria-label="Add scene" onClick={addScene} className="rounded p-1 text-slate-300 hover:bg-slate-700"><Plus size={16} /></button>}
@@ -259,23 +340,55 @@ export default function VideoEditor({ params }: { params: Promise<{ pid: string 
           )}
         </aside>
 
-        <section className="flex min-w-0 flex-col">
-          <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-            <span className="studio-label">{showRendered ? 'Rendered video' : 'Composition preview'} / {video?.aspectRatio || '16:9'}</span>
-            {!!exports.length && (
-              <button className="flex items-center gap-2 text-[11px] text-orange-200" onClick={() => setShowRendered(!showRendered)}>
-                <Play size={12} /> {showRendered ? 'Edit composition' : 'Play latest render'}
-              </button>
-            )}
+        <section data-tour="video-stage" className="flex min-w-0 flex-col">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
+            <span className="studio-label">{showRendered ? 'Rendered video' : playingPreview ? 'Live storyboard playback' : 'Composition preview'} / {video?.aspectRatio || '16:9'}</span>
+            <div className="flex items-center gap-3">
+              {!showRendered && scenes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (playingPreview) {
+                      setPlayingPreview(false);
+                    } else {
+                      const startOfActive = scenes.slice(0, index).reduce((s, item) => s + Math.max(0.5, item.durationSec || 4), 0);
+                      setPreviewElapsed(index === scenes.length - 1 ? 0 : startOfActive);
+                      if (index === scenes.length - 1) setIndex(0);
+                      setPlayingPreview(true);
+                    }
+                  }}
+                  className="btn-secondary !min-h-8 !px-3 !text-[11px]"
+                >
+                  {playingPreview ? <><Pause size={12} /> Stop preview</> : <><Play size={12} /> Play all scenes</>}
+                </button>
+              )}
+              {!!exports.length && (
+                <button className="flex items-center gap-2 text-[11px] text-orange-200" onClick={() => { setPlayingPreview(false); setShowRendered(!showRendered); }}>
+                  <Play size={12} /> {showRendered ? 'Edit composition' : 'Play latest render'}
+                </button>
+              )}
+            </div>
           </div>
+          <audio ref={previewAudioRef} className="hidden" />
           <div className="studio-canvas flex-1">
             {showRendered && exports[0] ? <video className="max-h-[620px] w-full rounded-xl" controls src={exports[0].fileUrl} /> : <VideoScenePreview scene={active} values={values} aspectRatio={video?.aspectRatio} />}
           </div>
           <div className="border-t border-slate-800 px-5 py-5">
             <div className="mb-3 flex justify-between">
               <span className="studio-label">Scene sequence</span>
-              <span className="font-mono text-[10px] text-slate-400">{(timeline?.totalDurationSec || video?.durationSec || 0).toFixed(1)}s / {dirty ? 'Unsaved edits' : `Revision ${video?.currentVersion || 1}`}</span>
+              <span className="font-mono text-[10px] text-slate-400">
+                {playingPreview ? `${previewElapsed.toFixed(1)}s / ` : ''}
+                {(timeline?.totalDurationSec || video?.durationSec || 0).toFixed(1)}s / {dirty ? 'Unsaved edits' : `Revision ${video?.currentVersion || 1}`}
+              </span>
             </div>
+            {playingPreview && (
+              <div className="mb-2 h-1 overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full bg-orange-400 transition-all duration-100"
+                  style={{ width: `${Math.min(100, (previewElapsed / Math.max(0.5, timeline?.totalDurationSec || video?.durationSec || 1)) * 100)}%` }}
+                />
+              </div>
+            )}
             <div className="flex h-12 gap-1">
               {scenes.map((scene, i) => (
                 <button
@@ -283,7 +396,7 @@ export default function VideoEditor({ params }: { params: Promise<{ pid: string 
                   aria-label={`Select scene ${i + 1}`}
                   aria-pressed={index === i}
                   style={{ flex: scene.durationSec }}
-                  onClick={() => { setIndex(i); setShowRendered(false); }}
+                  onClick={() => { setPlayingPreview(false); setIndex(i); setShowRendered(false); }}
                   className={`min-w-0 truncate rounded px-2 text-left font-mono text-[9px] ${index === i ? 'border border-orange-300 bg-[#b9503033] text-orange-100' : 'border border-slate-700 bg-slate-800 text-slate-400'}`}
                 >
                   {String(i + 1).padStart(2, '0')}
@@ -299,7 +412,7 @@ export default function VideoEditor({ params }: { params: Promise<{ pid: string 
           </div>
         </section>
 
-        <aside className="studio-panel border-t lg:border-l lg:border-t-0">
+        <aside data-tour="video-inspector" className="studio-panel border-t lg:border-l lg:border-t-0">
           <div className="flex gap-5 border-b border-slate-700 pb-4">
             {(['design', 'ai', 'export'] as const).map((t) => (
               <button className={`text-xs ${tab === t ? 'text-orange-200' : 'text-slate-400'}`} key={t} onClick={() => setTab(t)}>
@@ -475,6 +588,24 @@ export default function VideoEditor({ params }: { params: Promise<{ pid: string 
             setDirty(true);
           }
         }}
+      />
+      <ShareEmbedModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        title={video?.name || ''}
+        shareUrl={shareUrl}
+        kind="video"
+        isPublished={video?.status === 'PUBLISHED'}
+      />
+      <CoachmarkTour open={tourOpen} steps={VIDEO_TOUR_STEPS} index={tourStep} onIndex={setTourStep} onClose={() => setTourOpen(false)} />
+      <ShortcutsModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+        shortcuts={[
+          { keys: ['Space'], description: 'Play / stop live storyboard preview' },
+          { keys: ['Ctrl', 'S'], description: 'Save video storyboard' },
+          { keys: ['?'], description: 'Toggle keyboard shortcuts' },
+        ]}
       />
     </div>
   );

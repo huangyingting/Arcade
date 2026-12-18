@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, RotateCcw, FileText, Play, Globe, Check, Download, Printer, List } from 'lucide-react';
+import { ArrowLeft, ArrowRight, RotateCcw, FileText, Play, Pause, Maximize2, Minimize2, Globe, Check, Download, Printer, List } from 'lucide-react';
 import { FlowCanvas } from './FlowCanvas';
 import { ShareGate } from './ShareGate';
 import { requestJson, errorMessage } from '@/lib/client';
@@ -36,8 +36,12 @@ export function PublishedFlow({ id, guide = false }: { id: string; guide?: boole
   const [showConsent, setShowConsent] = useState(false);
   const [embed, setEmbed] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  const [autoplay, setAutoplay] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [varOverrides, setVarOverrides] = useState<Record<string, string>>({});
   const [utmSource, setUtmSource] = useState('');
+  const playerRootRef = useRef<HTMLElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
   const consent = useRef(false);
   const analyticsAllowed = useRef(false);
   const loaded = useRef('');
@@ -59,10 +63,11 @@ export function PublishedFlow({ id, guide = false }: { id: string; guide?: boole
       if (typeof window !== 'undefined') {
         const sp = new URLSearchParams(window.location.search);
         setEmbed(sp.get('embed') === '1');
+        if (sp.get('autoplay') === '1') setAutoplay(true);
         setUtmSource(sp.get('utm_source') || '');
         const overrides: Record<string, string> = {};
         sp.forEach((v, k) => {
-          if (!['embed', 'step', 'utm_source', 'lang'].includes(k)) overrides[k] = v;
+          if (!['embed', 'step', 'utm_source', 'lang', 'autoplay'].includes(k)) overrides[k] = v;
         });
         setVarOverrides(overrides);
         const stepParam = Number(sp.get('step') || '0');
@@ -131,6 +136,60 @@ export function PublishedFlow({ id, guide = false }: { id: string; guide?: boole
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [activeDemo, guide, index]);
+
+  // Track Fullscreen API state cleanly
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+
+  // Guided Autoplay timer (respects step durationSec; defers to audio onEnded when narration audio plays)
+  useEffect(() => {
+    if (!autoplay || !activeDemo || guide || completed) return;
+    const stepsList: FlowStep[] = (() => { try { return JSON.parse(activeDemo.stepsJson); } catch { return []; } })();
+    const currentStep = stepsList[index];
+    if (!currentStep || currentStep.chapter?.interactionMode === 'form') {
+      setAutoplay(false);
+      return;
+    }
+    if (currentStep.voiceover?.enabled && currentStep.voiceover.audioUrl) {
+      // Attempt audio playback; if browser blocks autoplay, fall back to timer
+      const el = audioRef.current;
+      if (el) {
+        const playPromise = el.play();
+        if (playPromise) {
+          playPromise.catch(() => {
+            const ms = Math.max(2500, Math.min(20000, Math.round((currentStep.durationSec || 4.5) * 1000)));
+            setTimeout(() => {
+              setIndex((prev) => {
+                if (prev + 1 >= stepsList.length) { setCompleted(true); setAutoplay(false); return prev; }
+                return prev + 1;
+              });
+            }, ms);
+          });
+        }
+        return;
+      }
+    }
+    const ms = Math.max(2500, Math.min(20000, Math.round((currentStep.durationSec || 4.5) * 1000)));
+    const timer = setTimeout(() => {
+      if (index + 1 >= stepsList.length) {
+        setCompleted(true);
+        setAutoplay(false);
+      } else {
+        setIndex(index + 1);
+      }
+    }, ms);
+    return () => clearTimeout(timer);
+  }, [autoplay, activeDemo, guide, index, completed]);
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await (playerRootRef.current || document.documentElement).requestFullscreen();
+    } catch { /* Fullscreen unsupported in sandboxed iframe */ }
+  }
 
   if (locked) {
     return (
@@ -215,7 +274,7 @@ export function PublishedFlow({ id, guide = false }: { id: string; guide?: boole
   }
 
   return (
-    <main id="main-content" className={`flex min-h-screen flex-col ${embed ? 'bg-transparent' : 'bg-[#efeee6]'}`}>
+    <main ref={playerRootRef} id="main-content" className={`flex min-h-screen flex-col ${embed ? 'bg-transparent' : 'bg-[#efeee6]'}`}>
       {showConsent && (
         <aside aria-label="Viewer analytics preferences" className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-300 bg-[#eaecdf] px-6 py-4">
           <p className="max-w-xl text-xs leading-relaxed text-slate-600">Allow anonymous walkthrough analytics? A short-lived visitor cookie helps this demo’s owner understand which steps are useful. Contact details are collected only when you explicitly submit a form.</p>
@@ -314,7 +373,20 @@ export function PublishedFlow({ id, guide = false }: { id: string; guide?: boole
                   }}
                 />
                 {step?.voiceover?.enabled && step.voiceover.audioUrl && (
-                  <audio key={step.voiceover.audioUrl} controls className="mt-4 h-10 w-full" src={step.voiceover.audioUrl} aria-label="Step narration" />
+                  <audio
+                    ref={audioRef}
+                    key={step.voiceover.audioUrl}
+                    controls
+                    onEnded={() => {
+                      if (autoplay) {
+                        if (index + 1 >= steps.length) { setCompleted(true); setAutoplay(false); }
+                        else navigate(index + 1);
+                      }
+                    }}
+                    className="mt-4 h-10 w-full"
+                    src={step.voiceover.audioUrl}
+                    aria-label="Step narration"
+                  />
                 )}
                 {form && (
                   <form
@@ -353,10 +425,32 @@ export function PublishedFlow({ id, guide = false }: { id: string; guide?: boole
                   </form>
                 )}
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
-                  <button disabled={index === 0} className="btn-secondary !min-h-10 !text-xs" onClick={() => navigate(index - 1)}><ArrowLeft size={14} /> {t.previous}</button>
+                  <div className="flex items-center gap-2">
+                    <button disabled={index === 0} className="btn-secondary !min-h-10 !text-xs" onClick={() => { setAutoplay(false); navigate(index - 1); }}><ArrowLeft size={14} /> {t.previous}</button>
+                    {steps.length > 1 && (!form || form.allowSkipForm) && (
+                      <button
+                        type="button"
+                        aria-pressed={autoplay}
+                        onClick={() => setAutoplay((a) => !a)}
+                        className={`btn-secondary !min-h-10 !px-3 !text-xs ${autoplay ? '!border-[#b95030] !text-[#b95030]' : ''}`}
+                        title={autoplay ? 'Pause guided autoplay' : 'Start guided autoplay'}
+                      >
+                        {autoplay ? <><Pause size={13} /> Pause tour</> : <><Play size={13} /> Autoplay</>}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void toggleFullscreen()}
+                      aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                      title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                      className="btn-secondary !min-h-10 !px-2.5 !text-xs"
+                    >
+                      {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                    </button>
+                  </div>
                   <p className="text-center text-xs text-slate-500">{index + 1} / {steps.length}<span className="ml-3 hidden sm:inline">{interpolateVariables(step?.title || '', variables, varOverrides)}</span></p>
                   {(!form || form.allowSkipForm) && (
-                    <button className="btn-primary !min-h-10 !text-xs" onClick={() => navigate(index + 1)}>{index === steps.length - 1 ? t.finish : t.next} <ArrowRight size={14} /></button>
+                    <button className="btn-primary !min-h-10 !text-xs" onClick={() => { setAutoplay(false); navigate(index + 1); }}>{index === steps.length - 1 ? t.finish : t.next} <ArrowRight size={14} /></button>
                   )}
                 </div>
                 {design.showProgressBar && (

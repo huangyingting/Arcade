@@ -1,14 +1,21 @@
 'use client';
 
 import { use, useEffect, useState } from 'react';
-import { Download, Upload, Sparkles, Globe, Loader2, Trash2, Package, MessageSquare, FolderOpen } from 'lucide-react';
+import { Download, Upload, Sparkles, Globe, Loader2, Trash2, Package, MessageSquare, FolderOpen, Compass, Keyboard } from 'lucide-react';
 import { requestJson, errorMessage } from '@/lib/client';
 import { blankVisual } from '@/lib/content';
 import { StudioHeader } from '@/components/studio/StudioHeader';
 import { VisualPreview } from '@/components/studio/VisualPreview';
 import { CommentsDrawer } from '@/components/studio/CommentsDrawer';
 import { MediaLibraryPicker } from '@/components/studio/MediaLibraryPicker';
+import { CoachmarkTour, ShortcutsModal, type TourStep } from '@/components/studio/CoachmarkTour';
 import { VISUAL_SIZE_PRESETS, TRANSLATION_LOCALES, type VisualCanvasItem } from '@/types/domain';
+
+const VISUAL_TOUR_STEPS: TourStep[] = [
+  { target: 'visual-presets', title: 'Multi-platform size presets', body: 'Click any preset on the left (LinkedIn, X, Instagram, YouTube, Ads) to copy your current visual direction into exact pixel dimensions.' },
+  { target: 'visual-canvas', title: 'Live composition & instant paste', body: 'Preview typography, contrast, and framing in real time. Press Ctrl+V or drop an image file directly onto the canvas to swap the product screenshot.', tip: 'Click Export all (ZIP) to render every canvas size in one download.' },
+  { target: 'visual-inspector', title: 'Content, templates & exports', body: 'Switch between Content and Layout & Export tabs to pick from 5 layout templates, tune brand colors, refine/translate copy, or export PNG/MP4.' },
+];
 
 type ExportRecord = { id: string; format: string; presetName: string; fileUrl: string; fileSize: string; createdAt: string };
 type Project = { id: string; name: string; status: string; role: string; visualsJson: string; exportsJson?: string; workspace: { slug: string } };
@@ -29,6 +36,10 @@ export default function VisualEditor({ params }: { params: Promise<{ pid: string
   const [format, setFormat] = useState<'png' | 'mp4'>('png');
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [mediaOpen, setMediaOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [dropActive, setDropActive] = useState(false);
   const active = visuals[index] || null;
   const canEdit = Boolean(project && project.role !== 'VIEWER');
 
@@ -44,6 +55,40 @@ export default function VisualEditor({ params }: { params: Promise<{ pid: string
     const listener = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); };
     window.addEventListener('beforeunload', listener); return () => window.removeEventListener('beforeunload', listener);
   }, [dirty]);
+
+  // Ctrl+S save, ? shortcuts, and Ctrl+V paste product screenshot
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const inField = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's' && canEdit) {
+        e.preventDefault();
+        void run('Saving', save);
+      } else if (e.key === '?' && !inField) {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+      }
+    }
+    function onPaste(e: ClipboardEvent) {
+      if (!canEdit || !project || !active) return;
+      const inField = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+      if (inField) return;
+      const item = Array.from(e.clipboardData?.items || []).find((it) => it.type.startsWith('image/'));
+      const file = item?.getAsFile();
+      if (!file) return;
+      e.preventDefault();
+      void run('Uploading pasted image', async () => {
+        const form = new FormData();
+        form.append('file', file, file.name || 'pasted-image.png');
+        form.append('workspaceSlug', project.workspace.slug);
+        const data = await requestJson<{ url: string }>('/api/uploads', { method: 'POST', body: form });
+        update({ screenshotUrl: data.url });
+        setNotice('Pasted image uploaded to canvas.');
+      });
+    }
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('paste', onPaste);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('paste', onPaste); };
+  });
 
   function update(patch: Partial<VisualCanvasItem>) { setVisuals((prev) => prev.map((v, i) => i === index ? { ...v, ...patch } : v)); setDirty(true); setDownload(null); }
   async function run(label: string, task: () => Promise<void>) {
@@ -73,6 +118,8 @@ export default function VisualEditor({ params }: { params: Promise<{ pid: string
         onName={(name) => { if (project) setProject({ ...project, name }); setDirty(true); }}
         onSave={() => run('Saving', save)}
       >
+        <button type="button" onClick={() => { setTourStep(0); setTourOpen((v) => !v); }} className="btn-secondary !min-h-10 !px-3 !text-xs" title="Toggle interactive guide"><Compass size={13} /> Guide</button>
+        <button type="button" onClick={() => setShortcutsOpen(true)} aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" className="rounded p-2 text-slate-300 hover:bg-slate-800"><Keyboard size={14} /></button>
         <button className="btn-secondary !min-h-10 !text-xs" onClick={() => setCommentsOpen(true)}><MessageSquare size={13} /> Comments</button>
         {canEdit && visuals.length > 1 && (
           <button
@@ -114,7 +161,7 @@ export default function VisualEditor({ params }: { params: Promise<{ pid: string
       </div>
 
       <main id="main-content" className="studio-layout">
-        <aside className="studio-panel border-b lg:border-b-0 lg:border-r">
+        <aside data-tour="visual-presets" className="studio-panel border-b lg:border-b-0 lg:border-r">
           <h2 className="studio-label">Canvas formats</h2>
           <p className="text-[10px] leading-relaxed text-slate-500">Choose a size. Your current design is copied into the new canvas so you can adapt its layout.</p>
           <div className="max-h-96 space-y-6 overflow-y-auto lg:max-h-none">
@@ -138,10 +185,26 @@ export default function VisualEditor({ params }: { params: Promise<{ pid: string
           </div>
         </aside>
 
-        <section className="flex min-w-0 flex-col">
+        <section
+          data-tour="visual-canvas"
+          className={`flex min-w-0 flex-col ${dropActive ? 'ring-2 ring-inset ring-orange-400' : ''}`}
+          onDragOver={(e) => { if (canEdit) { e.preventDefault(); setDropActive(true); } }}
+          onDragLeave={() => setDropActive(false)}
+          onDrop={(e) => {
+            e.preventDefault(); setDropActive(false);
+            const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith('image/'));
+            if (file && project && canEdit) {
+              void run('Uploading dropped image', async () => {
+                const form = new FormData(); form.append('file', file); form.append('workspaceSlug', project.workspace.slug);
+                const data = await requestJson<{ url: string }>('/api/uploads', { method: 'POST', body: form });
+                update({ screenshotUrl: data.url });
+              });
+            }
+          }}
+        >
           <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
             <span className="studio-label">{active?.platform || 'Canvas'} / {active ? `${active.width} × ${active.height}` : 'No canvas'}</span>
-            <span className="text-[10px] text-slate-500">{dirty ? 'Unsaved changes' : 'Composition preview'}</span>
+            <span className="text-[10px] text-slate-500">{dirty ? 'Unsaved changes · Ctrl+V or drop image' : 'Composition preview · Ctrl+V or drop image'}</span>
           </div>
           <div className="studio-canvas flex-1"><VisualPreview visual={active} /></div>
           <div className="flex gap-2 overflow-x-auto border-t border-slate-800 px-5 py-4">
@@ -153,7 +216,7 @@ export default function VisualEditor({ params }: { params: Promise<{ pid: string
           </div>
         </section>
 
-        <aside className="studio-panel border-t lg:border-l lg:border-t-0">
+        <aside data-tour="visual-inspector" className="studio-panel border-t lg:border-l lg:border-t-0">
           <div className="flex gap-5 border-b border-slate-700 pb-4">
             <button className={`text-xs ${tab === 'content' ? 'text-orange-200' : 'text-slate-400'}`} onClick={() => setTab('content')}>Content</button>
             <button className={`text-xs ${tab === 'style' ? 'text-orange-200' : 'text-slate-400'}`} onClick={() => setTab('style')}>Layout &amp; Export</button>
@@ -220,6 +283,16 @@ export default function VisualEditor({ params }: { params: Promise<{ pid: string
 
       <CommentsDrawer open={commentsOpen} onClose={() => setCommentsOpen(false)} assetType="VISUAL" assetId={pid} activeStepId={active?.id} />
       <MediaLibraryPicker open={mediaOpen} onClose={() => setMediaOpen(false)} workspaceSlug={project?.workspace.slug} filter="image" onSelect={(item) => update({ screenshotUrl: item.url })} />
+      <CoachmarkTour open={tourOpen} steps={VISUAL_TOUR_STEPS} index={tourStep} onIndex={setTourStep} onClose={() => setTourOpen(false)} />
+      <ShortcutsModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+        shortcuts={[
+          { keys: ['Ctrl', 'S'], description: 'Save all canvases' },
+          { keys: ['Ctrl', 'V'], description: 'Paste screenshot from clipboard' },
+          { keys: ['?'], description: 'Toggle keyboard shortcuts' },
+        ]}
+      />
     </div>
   );
 }
