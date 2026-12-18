@@ -9,6 +9,6 @@ export const POST = api(async () => {
   const tokens = SESSION_COOKIES.map((name) => jar.get(name)?.value).filter((token): token is string => Boolean(token));
   if (tokens.length) await prisma.session.deleteMany({ where: { sessionToken: { in: tokens } } });
   const response = NextResponse.json({ ok: true });
-  for (const name of [...SESSION_COOKIES, 'ArcadeApp.AuthUserTokens']) response.cookies.delete(name);
+  for (const name of SESSION_COOKIES) response.cookies.delete(name);
   return response;
 });

@@ -19,9 +19,9 @@ export default function DownloadPage() {
 
         <section className="grid gap-8 py-12 md:grid-cols-3">
           {[
-            ['Issue a capture token', 'Open Workspace Settings → Security and create a scoped, revocable Capture Token (arc_cap_...).'],
+            ['Issue a capture token', 'Open Workspace Settings → Security and create a scoped, revocable Capture Token (shr_cap_...).'],
             ['Load the MV3 extension', 'Open chrome://extensions, enable Developer mode, click Load unpacked, and select extensions/chrome-recorder/ (or run npm run extension:build).'],
-            ['Record & upload', 'Enter your Arcade server URL and token in the popup, click through your app, and upload real PNG frames with click-positioned hotspots.'],
+            ['Record & upload', 'Enter your Showreel server URL and token in the popup, click through your app, and upload real PNG frames with click-positioned hotspots.'],
           ].map(([title, body], index) => (
             <article key={title} className="border-t border-slate-300 pt-6">
               <p className="eyebrow">0{index + 1} / Capture workflow</p>

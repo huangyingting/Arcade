@@ -1,20 +1,20 @@
-# Production operations and implementation decisions
+# Showreel Production Operations
 
 ## Current architecture
 
 - Next.js 16 App Router serves the application and authenticated APIs; NextAuth uses Prisma-backed database sessions. Password login issues the same session cookies consumed by NextAuth. Passwords use scrypt; invitation/reset tokens are hashed and claimed transactionally.
-- Invitation-only admission is the strict default. Self-hosted operators may optionally configure `ARCADE_ALLOWED_SIGNUP_DOMAINS` to allow matching verified organization domains to register directly. First-run administrator provisioning is available either via CLI (`npm run bootstrap:admin`) or the zero-user `/setup` wizard, which requires a constant-time verified `ARCADE_SETUP_TOKEN` (or one-time server log token) on non-loopback hosts and permanently returns HTTP 410 once the first user exists.
+- Invitation-only admission is the strict default. Self-hosted operators may optionally configure `SHOWREEL_ALLOWED_SIGNUP_DOMAINS` to allow matching verified organization domains to register directly. First-run administrator provisioning is available either via CLI (`npm run bootstrap:admin`) or the zero-user `/setup` wizard, which requires a constant-time verified `SHOWREEL_SETUP_TOKEN` (or one-time server log token) on non-loopback hosts and permanently returns HTTP 410 once the first user exists.
 - Platform administrators manage invitations (optionally bound to a target workspace and role so invitees join automatically upon registration) and accounts (`/admin/users`: promote backup platform admins or suspend accounts, immediately revoking all sessions and capture tokens).
 - Workspace membership is checked for every private resource. `OWNER` can transfer ownership to an active `ADMIN` or delete the workspace; `OWNER`/`ADMIN` manage settings, members, and `TEAM_ONLY` private team visibility; `EDITOR` can create/edit content; `VIEWER` is read-only. Platform administrator status does not grant implicit access to someone else's workspace.
 - SQLite and PostgreSQL have separate generated migration baselines under `prisma/migrations/`. JSON content is stored as bounded serialized JSON, not native JSONB columns.
-- Capture uses actual Chromium with public-network validation and DNS pinning. AI/speech require configured Azure services. Rendering uses bundled fonts, real captured/uploaded media and FFmpeg; there is no Remotion execution, arbitrary generated-code execution, simulated export or AI fallback content.
-- Generation and rendering support both synchronous endpoints and a durable `BackgroundJob` queue with bounded concurrency (`ARCADE_MAX_CONCURRENT_JOBS`, default `2`, polled via `/api/jobs`). Configure reverse-proxy timeouts for synchronous exports and size the host for Chromium/FFmpeg with installed Noto CJK fonts for CJK offline rendering.
-- Media is stored outside `public/` on local disk by default, or in an S3-compatible bucket (`ARCADE_STORAGE_BACKEND=s3`) using AWS Signature V4. `/api/media` authorizes workspace members or files referenced by genuinely published snapshots, supports byte ranges, and revokes anonymous access after unpublication. Do not directly expose private storage through a reverse proxy.
-- Published Flows project from an immutable `publishedSnapshotJson` so authors can save drafts safely without altering live viewers or exposing unpublished draft media. Share access controls support passwords, approved email domains, expirations, and `noindex`.
-- Outbound Webhooks (`Settings → Integrations`) validate destination URLs against the SSRF/DNS-pinning policy, sign payloads with AES-256-GCM-protected HMAC-SHA256 secrets (`X-Arcade-Signature`), format JSON/Slack/Feishu/HubSpot payloads, and persist delivery logs.
-- Authenticated browser recording uses revocable workspace-scoped `CaptureToken`s (`Settings → Security`) paired with the Manifest V3 extension in `extensions/chrome-recorder/` (`npm run extension:build`).
-- Public players read explicit publication projections. They never fall back to another asset. Viewer analytics respects DNT and workspace collection preferences; an optional consent banner gates collection. VIEW/COMPLETED counters deduplicate each visitor per UTC day. They measure activity, not verified identities or marketing attribution.
-- Leads require an actual published form step and explicit consent; consent time is retained. No automatic CRM synchronization is claimed.
+- Capture uses actual Chromium with public-network validation and DNS pinning. AI/speech require configured Azure services. Rendering uses bundled fonts (`Mona Sans`, `JetBrains Mono`) plus host Noto CJK fonts, real captured/uploaded media, and FFmpeg.
+- Generation and rendering support both synchronous endpoints and a durable `BackgroundJob` queue with bounded concurrency (`SHOWREEL_MAX_CONCURRENT_JOBS`, default `2`, polled via `/api/jobs`) with automatic recovery of interrupted `RUNNING` jobs.
+- Media is stored outside `public/` on local disk (`SHOWREEL_STORAGE_DIR`) by default, or in an S3-compatible bucket (`SHOWREEL_STORAGE_BACKEND=s3`) using AWS Signature V4. `/api/media` authorizes workspace members or files referenced by genuinely published snapshots that pass share-gate checks, supports byte ranges, and revokes anonymous access after unpublication.
+- Published Flows project from an immutable `publishedSnapshotJson` so authors can save drafts safely without altering live viewers or exposing unpublished draft media. Share access controls support passwords, approved email domains, expirations, `allowEmbed`, and `noindex`.
+- Outbound Webhooks (`Settings → Integrations`) validate destination URLs against the SSRF/DNS-pinning policy, sign payloads with AES-256-GCM-protected HMAC-SHA256 secrets (`X-Showreel-Signature`), format JSON/Slack/Feishu/HubSpot payloads, and persist delivery logs.
+- Authenticated browser recording uses revocable workspace-scoped `CaptureToken`s (`shr_cap_...` under `Settings → Security`) paired with the Manifest V3 extension in `extensions/chrome-recorder/` (`npm run extension:build`).
+- Public players read explicit publication projections and never fall back to another asset. Viewer analytics respects DNT and workspace collection preferences; VIEW/COMPLETED counters deduplicate each visitor per UTC day. Leads require an actual published form step and explicit consent.
+- Health checks are served at `GET /api/health` (verifying live database connectivity and storage configuration).
 
 ## Fresh SQLite deployment
 
@@ -34,7 +34,7 @@ Set the values from `.env.production.example` in the deployment environment:
 
 ```sh
 export PRISMA_SCHEMA_PATH=prisma/schema.postgres.prisma
-# DATABASE_URL, NEXTAUTH_URL, NEXTAUTH_SECRET and ARCADE_STORAGE_DIR must also be set.
+# DATABASE_URL, NEXTAUTH_URL, NEXTAUTH_SECRET and SHOWREEL_STORAGE_DIR must also be set.
 npm ci
 npm run db:migrate:postgres
 npm run build

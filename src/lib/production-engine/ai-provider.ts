@@ -180,7 +180,7 @@ export async function synthesizeSpeechAudio(
     method: 'POST',
     headers: {
       'Ocp-Apim-Subscription-Key': cfg.key, 'Content-Type': 'application/ssml+xml',
-      'X-Microsoft-OutputFormat': 'audio-24khz-96kbitrate-mono-mp3', 'User-Agent': 'ArcadeStudio',
+      'X-Microsoft-OutputFormat': 'audio-24khz-96kbitrate-mono-mp3', 'User-Agent': 'Showreel',
     },
     body: `<speak version="1.0" xml:lang="${xml(xmlLang)}"><voice name="${xml(neuralVoice)}">${xml(processedScript)}</voice></speak>`,
   }, 4 * 1024 * 1024);

@@ -1,6 +1,6 @@
 (() => {
-  if (window.__arcadeRecorderInstalled) return;
-  window.__arcadeRecorderInstalled = true;
+  if (window.__showreelRecorderInstalled) return;
+  window.__showreelRecorderInstalled = true;
 
   function extractLabel(target) {
     if (!target || !(target instanceof Element)) return '';

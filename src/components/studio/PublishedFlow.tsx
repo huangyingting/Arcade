@@ -79,7 +79,7 @@ export function PublishedFlow({ id, guide = false }: { id: string; guide?: boole
         if (matched && sp.get('lang')) setLocale(matched);
       }
 
-      const saved = localStorage.getItem(`arcade-analytics:${id}`);
+      const saved = localStorage.getItem(`showreel-analytics:${id}`);
       consent.current = saved === 'allow';
       analyticsAllowed.current = flow.privacy.enabled && (!flow.privacy.requireConsent || consent.current);
       setShowConsent(!guide && flow.privacy.enabled && flow.privacy.requireConsent && saved === null && navigator.doNotTrack !== '1');
@@ -93,7 +93,7 @@ export function PublishedFlow({ id, guide = false }: { id: string; guide?: boole
   useEffect(() => {
     if (!embed || typeof window === 'undefined' || window.parent === window) return;
     const sendHeight = () => {
-      window.parent.postMessage({ type: 'arcade:resize', shareId: id, height: document.documentElement.scrollHeight }, '*');
+      window.parent.postMessage({ type: 'showreel:resize', shareId: id, height: document.documentElement.scrollHeight }, '*');
     };
     sendHeight();
     const observer = new ResizeObserver(sendHeight);
@@ -220,8 +220,8 @@ export function PublishedFlow({ id, guide = false }: { id: string; guide?: boole
         <aside aria-label="Viewer analytics preferences" className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-300 bg-[#eaecdf] px-6 py-4">
           <p className="max-w-xl text-xs leading-relaxed text-slate-600">Allow anonymous walkthrough analytics? A short-lived visitor cookie helps this demo’s owner understand which steps are useful. Contact details are collected only when you explicitly submit a form.</p>
           <div className="flex gap-3">
-            <button className="btn-secondary !min-h-9 !text-xs" onClick={() => { localStorage.setItem(`arcade-analytics:${id}`, 'decline'); setShowConsent(false); }}>Continue without</button>
-            <button className="btn-primary !min-h-9 !text-xs" onClick={() => { localStorage.setItem(`arcade-analytics:${id}`, 'allow'); consent.current = true; analyticsAllowed.current = true; setShowConsent(false); void record('VIEW', index, 0); }}>Allow analytics</button>
+            <button className="btn-secondary !min-h-9 !text-xs" onClick={() => { localStorage.setItem(`showreel-analytics:${id}`, 'decline'); setShowConsent(false); }}>Continue without</button>
+            <button className="btn-primary !min-h-9 !text-xs" onClick={() => { localStorage.setItem(`showreel-analytics:${id}`, 'allow'); consent.current = true; analyticsAllowed.current = true; setShowConsent(false); void record('VIEW', index, 0); }}>Allow analytics</button>
           </div>
         </aside>
       )}
@@ -373,7 +373,7 @@ export function PublishedFlow({ id, guide = false }: { id: string; guide?: boole
 
       {!embed && design.showWatermark && (
         <footer className="px-5 py-5 text-center font-mono text-[9px] uppercase tracking-widest text-slate-400 print:hidden">
-          {design.watermarkText || 'Made with Arcade'}
+          {design.watermarkText || 'Made with Showreel'}
         </footer>
       )}
     </main>

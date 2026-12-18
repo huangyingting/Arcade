@@ -11,7 +11,7 @@ export const POST = api(async (request) => {
   await throttle(`recovery:${createHash('sha256').update(email).digest('hex')}`, 3, 3600);
   const reset = await requestPasswordReset(email);
   if (reset) await sendEmail({
-    to: reset.email, subject: 'Reset your Arcade password',
+    to: reset.email, subject: 'Reset your Showreel password',
     text: `Use this one-time link within one hour to reset your password:\n${accountAdmissionSecretLink('/reset-password', reset.token, request.url)}\n\nIf you did not request this, ignore this email.`,
   });
   return NextResponse.json({ ok: true, message: 'If an account exists, a password reset email has been sent.' }, { status: 202 });

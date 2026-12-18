@@ -187,7 +187,7 @@ export const POST = api(async (request) => {
   if (privacy.showCookieBanner === true && input.consent !== true) return new NextResponse(null, { status: 204 });
 
   const jar = await cookies();
-  const stored = jar.get('arcade-visitor')?.value;
+  const stored = jar.get('showreel-visitor')?.value;
   const visitorId = stored && /^[a-f0-9-]{36}$/.test(stored) ? stored : randomUUID();
   await throttle(`view:${createHash('sha256').update(resolvedId + visitorId).digest('hex')}`, 200, 3600);
 
@@ -234,6 +234,6 @@ export const POST = api(async (request) => {
 
   const secure = (process.env.NEXTAUTH_URL || '').startsWith('https://');
   const response = NextResponse.json({ ok: true });
-  response.cookies.set('arcade-visitor', visitorId, { httpOnly: true, sameSite: 'lax', path: '/', secure, maxAge: 86400 });
+  response.cookies.set('showreel-visitor', visitorId, { httpOnly: true, sameSite: 'lax', path: '/', secure, maxAge: 86400 });
   return response;
 });

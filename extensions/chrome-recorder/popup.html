@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Arcade Studio Recorder</title>
+  <title>Showreel Recorder</title>
   <style>
     body { margin: 0; width: 320px; background: #f5f4ec; color: #171e16; font: 13px/1.45 system-ui, -apple-system, sans-serif; padding: 16px; box-sizing: border-box; }
     h1 { margin: 0 0 4px; font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
@@ -19,14 +19,14 @@
   </style>
 </head>
 <body>
-  <p class="eyebrow">a/ arcade studio</p>
+  <p class="eyebrow">s/ showreel</p>
   <h1>Interactive Recorder</h1>
 
-  <label>Arcade Server URL
-    <input id="serverUrl" type="url" placeholder="https://studio.your-company.com" />
+  <label>Showreel Server URL
+    <input id="serverUrl" type="url" placeholder="https://showreel.your-company.com" />
   </label>
   <label>Workspace Capture Token
-    <input id="captureToken" type="password" placeholder="arc_cap_..." />
+    <input id="captureToken" type="password" placeholder="shr_cap_..." />
   </label>
   <label>Walkthrough title
     <input id="demoName" type="text" placeholder="Product onboarding flow" />
@@ -36,7 +36,7 @@
     <button id="startBtn" class="accent">Start recording tab</button>
   </div>
   <div id="activeActions" style="display:none">
-    <button id="finishBtn" class="primary">Finish &amp; upload to Arcade</button>
+    <button id="finishBtn" class="primary">Finish &amp; upload to Showreel</button>
     <div class="row">
       <button id="pauseBtn" class="secondary">Pause</button>
       <button id="discardBtn" class="secondary">Discard</button>

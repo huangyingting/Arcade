@@ -22,7 +22,7 @@ export type InvitationRegistrationInput = RegistrationInput & {
 
 function normalizedName(name: string | null | undefined): string {
   const value = name?.trim();
-  return value ? value.slice(0, 120) : 'Arcade Creator';
+  return value ? value.slice(0, 120) : 'Showreel Creator';
 }
 
 function registrationEmail(email: string): string {
@@ -88,7 +88,7 @@ export async function registerWithInvitation(
     throw new AccountAdmissionError(
       409,
       'already_member',
-      'An Arcade account already exists for this email.'
+      'A Showreel account already exists for this email.'
     );
   }
 
@@ -161,7 +161,7 @@ export async function registerWithAllowedDomain(input: RegistrationInput) {
   }
   const existing = await prisma.user.findUnique({ where: { email: normalizedEmail }, select: { id: true } });
   if (existing) {
-    throw new AccountAdmissionError(409, 'already_member', 'An Arcade account already exists for this email.');
+    throw new AccountAdmissionError(409, 'already_member', 'A Showreel account already exists for this email.');
   }
   const passwordHash = await hashPassword(input.password);
   const now = new Date();

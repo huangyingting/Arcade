@@ -40,8 +40,8 @@ export const POST = api(async (request) => {
   const emailDelivered = input.sendEmail === true
     ? await trySendEmail({
       to: recipientEmail,
-      subject: 'Your Arcade Studio invitation',
-      text: `You have been invited to join Arcade Studio.\n\nUse this one-time link to create your account:\n${acceptUrl}\n\nThis link expires on ${new Date(grant.invitation.expiresAt).toUTCString()}.`,
+      subject: 'Your Showreel invitation',
+      text: `You have been invited to join Showreel.\n\nUse this one-time link to create your account:\n${acceptUrl}\n\nThis link expires on ${new Date(grant.invitation.expiresAt).toUTCString()}.`,
     })
     : false;
   return NextResponse.json({

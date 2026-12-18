@@ -24,7 +24,7 @@ export default function ResetPasswordPage({ params }: { params: Promise<{ token:
   }
   return <main className="auth-layout">
     <section className="auth-story [&_.page-title]:text-white [&_.eyebrow]:text-orange-300">
-      <Link href="/" className="text-2xl font-bold">Arcade.</Link>
+      <Link href="/" className="text-2xl font-bold">Showreel.</Link>
       <div className="py-16"><p className="eyebrow">03 / A fresh start</p><h1 className="page-title mt-5">Make it<br />yours again.</h1></div>
     </section>
     <section className="auth-card">

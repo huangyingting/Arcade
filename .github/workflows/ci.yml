@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: arcade-ci-${{ github.ref }}
+  group: showreel-ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -67,13 +67,13 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_DB: arcade_ci
-          POSTGRES_USER: arcade
-          POSTGRES_PASSWORD: arcade_ci_password
+          POSTGRES_DB: showreel_ci
+          POSTGRES_USER: showreel
+          POSTGRES_PASSWORD: showreel_ci_password
         ports:
           - 5432:5432
         options: >-
-          --health-cmd="pg_isready -U arcade -d arcade_ci"
+          --health-cmd="pg_isready -U showreel -d showreel_ci"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=10
@@ -91,7 +91,7 @@ jobs:
       - name: Deploy PostgreSQL migrations & verify schema equality
         env:
           PRISMA_SCHEMA_PATH: prisma/schema.postgres.prisma
-          DATABASE_URL: postgresql://arcade:arcade_ci_password@127.0.0.1:5432/arcade_ci
+          DATABASE_URL: postgresql://showreel:showreel_ci_password@127.0.0.1:5432/showreel_ci
         run: |
           npm run db:generate:postgres
           npm run db:migrate:postgres

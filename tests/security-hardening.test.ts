@@ -51,7 +51,7 @@ function getCookie(response: Response, prefix: string) {
 
 describe('Issues #16-#20 security hardening, recovery, concurrency & browser E2E', { concurrency: false, timeout: 300000 }, () => {
   before(async () => {
-    temp = await mkdtemp(path.join(tmpdir(), 'arcade-sec-'));
+    temp = await mkdtemp(path.join(tmpdir(), 'showreel-sec-'));
     const listener = createServer();
     await new Promise<void>((resolve) => listener.listen(0, '127.0.0.1', resolve));
     const port = (listener.address() as { port: number }).port;
@@ -66,7 +66,7 @@ describe('Issues #16-#20 security hardening, recovery, concurrency & browser E2E
       DATABASE_URL: dbUrl,
       NEXTAUTH_URL: base,
       NEXTAUTH_SECRET: randomBytes(48).toString('base64url'),
-      ARCADE_STORAGE_DIR: storageDir,
+      SHOWREEL_STORAGE_DIR: storageDir,
       AZURE_OPENAI_ENDPOINT: '',
       AZURE_OPENAI_API_KEY: '',
       AZURE_OPENAI_DEPLOYMENT: '',
@@ -295,14 +295,14 @@ describe('Issues #16-#20 security hardening, recovery, concurrency & browser E2E
   });
 
   it('Issue #20: concurrent POST /api/setup race creates at most one root Admin', async () => {
-    const raceDir = await mkdtemp(path.join(tmpdir(), 'arcade-race-'));
+    const raceDir = await mkdtemp(path.join(tmpdir(), 'showreel-race-'));
     const listener = createServer();
     await new Promise<void>((resolve) => listener.listen(0, '127.0.0.1', resolve));
     const port = (listener.address() as { port: number }).port;
     await new Promise<void>((resolve) => listener.close(() => resolve()));
     const raceBase = `http://127.0.0.1:${port}`;
     const raceDbUrl = `file:${path.join(raceDir, 'race.db')}`;
-    const raceEnv = { ...env, DATABASE_URL: raceDbUrl, NEXTAUTH_URL: raceBase, ARCADE_STORAGE_DIR: path.join(raceDir, 'storage') };
+    const raceEnv = { ...env, DATABASE_URL: raceDbUrl, NEXTAUTH_URL: raceBase, SHOWREEL_STORAGE_DIR: path.join(raceDir, 'storage') };
     execFileSync('npx', ['prisma', 'migrate', 'deploy'], { cwd: root, env: raceEnv, stdio: 'pipe' });
     const raceServer = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(port), '-H', '127.0.0.1'], { cwd: root, env: raceEnv, stdio: 'ignore' });
     const raceDb = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: raceDbUrl }) });

@@ -17,7 +17,7 @@ export interface DynamicVariable {
   label?: string;
 }
 
-export const SHARE_ACCESS_COOKIE = 'arcade-share-access';
+export const SHARE_ACCESS_COOKIE = 'showreel-share-access';
 
 export function parseShareSettings(raw: string | null | undefined): ShareSettings {
   if (!raw) return {};

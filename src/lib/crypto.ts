@@ -1,11 +1,11 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 function masterKey(): Buffer {
-  const secret = process.env.NEXTAUTH_SECRET || process.env.ARCADE_ENCRYPTION_KEY || '';
+  const secret = process.env.NEXTAUTH_SECRET || process.env.SHOWREEL_ENCRYPTION_KEY || '';
   if (!secret || secret.length < 16) {
     throw new Error('NEXTAUTH_SECRET is required to protect workspace secrets.');
   }
-  return createHash('sha256').update(`arcade-master:${secret}`).digest();
+  return createHash('sha256').update(`showreel-master:${secret}`).digest();
 }
 
 export function encryptSecret(plaintext: string): string {

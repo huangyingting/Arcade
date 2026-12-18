@@ -92,7 +92,7 @@ export function WebhooksPanel({ workspaceSlug, canManage }: { workspaceSlug: str
   return (
     <div className="mt-6 space-y-6">
       <p className="text-sm text-slate-600">
-        Deliver signed HTTPS webhooks (<code className="font-mono text-xs">X-Arcade-Signature: sha256=…</code>) in Standard JSON, Slack, Feishu/Lark, or HubSpot Contact format.
+        Deliver signed HTTPS webhooks (<code className="font-mono text-xs">X-Showreel-Signature: sha256=…</code>) in Standard JSON, Slack, Feishu/Lark, or HubSpot Contact format.
       </p>
       {error && <p role="alert" className="status-error">{error}</p>}
       {notice && <p role="status" className="status-success">{notice}</p>}
@@ -117,7 +117,7 @@ export function WebhooksPanel({ workspaceSlug, canManage }: { workspaceSlug: str
           </label>
         </div>
         <label className="field-label block">HTTPS destination URL
-          <input required type="url" maxLength={1000} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://hooks.example.com/arcade" className="field mt-1 w-full" />
+          <input required type="url" maxLength={1000} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://hooks.example.com/showreel" className="field mt-1 w-full" />
         </label>
         <fieldset>
           <legend className="field-label mb-2">Subscribed events</legend>

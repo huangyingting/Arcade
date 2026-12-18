@@ -5,7 +5,7 @@ import { buildZipArchive } from '../src/lib/zip';
 async function main() {
   const sourceDir = path.resolve('extensions/chrome-recorder');
   const outDir = path.resolve('dist');
-  const outFile = path.join(outDir, 'arcade-chrome-recorder.zip');
+  const outFile = path.join(outDir, 'showreel-chrome-recorder.zip');
   const files = ['manifest.json', 'background.js', 'content.js', 'popup.html', 'popup.js'];
   const entries = [];
   for (const name of files) {

@@ -18,7 +18,7 @@ export function isValidAccountEmail(email: string): boolean {
 }
 
 export function allowedSignupDomains(): string[] {
-  const raw = process.env.ARCADE_ALLOWED_SIGNUP_DOMAINS?.trim() || '';
+  const raw = process.env.SHOWREEL_ALLOWED_SIGNUP_DOMAINS?.trim() || '';
   if (!raw) return [];
   return [...new Set(
     raw

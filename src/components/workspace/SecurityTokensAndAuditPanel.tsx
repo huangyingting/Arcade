@@ -48,7 +48,7 @@ export function SecurityTokensAndAuditPanel({ workspaceSlug, canManage }: { work
       });
       setRawToken(data.rawToken);
       setTokenName('');
-      setNotice('Capture token issued. Paste it into the Arcade Chrome Recorder Extension.');
+      setNotice('Capture token issued. Paste it into the Showreel Chrome Recorder Extension.');
       await load();
     } catch (err) { setError(errorMessage(err)); }
     finally { setBusy(false); }
@@ -73,7 +73,7 @@ export function SecurityTokensAndAuditPanel({ workspaceSlug, canManage }: { work
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-semibold">Chrome Recorder Extension — Capture Tokens</h3>
-            <p className="mt-1 text-xs text-slate-600">Scoped, revocable Bearer tokens allow the Arcade MV3 extension to upload authenticated browser walkthroughs into this workspace.</p>
+            <p className="mt-1 text-xs text-slate-600">Scoped, revocable Bearer tokens allow the Showreel MV3 extension to upload authenticated browser walkthroughs into this workspace.</p>
           </div>
           <Link href="/download" className="btn-secondary !min-h-9 !text-xs">Extension setup ↗</Link>
         </div>

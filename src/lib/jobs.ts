@@ -11,7 +11,7 @@ import type { VisualCanvasItem } from '@/types/domain';
 
 export type JobType = 'VIDEO_EXPORT' | 'FLOW_EXPORT' | 'SITE_CAPTURE' | 'VISUAL_EXPORT_ALL';
 
-const maxConcurrent = Math.max(1, Math.min(4, Number(process.env.ARCADE_MAX_CONCURRENT_JOBS || 2)));
+const maxConcurrent = Math.max(1, Math.min(4, Number(process.env.SHOWREEL_MAX_CONCURRENT_JOBS || 2)));
 const activeJobs = new Set<string>();
 
 async function updateProgress(jobId: string, progress: number, phase: string) {

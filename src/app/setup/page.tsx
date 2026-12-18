@@ -91,7 +91,7 @@ export default function SetupWizardPage() {
   return (
     <main className="auth-layout">
       <section className="auth-story [&_.page-title]:text-white [&_.page-intro]:text-slate-300 [&_.eyebrow]:text-orange-300">
-        <Link href="/" className="text-2xl font-bold tracking-tight">Arcade<span className="text-orange-600">.</span></Link>
+        <Link href="/" className="text-2xl font-bold tracking-tight">Showreel<span className="text-orange-600">.</span></Link>
         <div className="my-auto py-16">
           <p className="eyebrow">00 / Self-hosted initialization</p>
           <h1 className="page-title mt-5">Claim your studio.<br />Own every frame.</h1>
@@ -118,7 +118,7 @@ export default function SetupWizardPage() {
                 {state.tokenRequired && (
                   <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
                     <p className="flex items-center gap-2 font-semibold"><ShieldCheck size={14} /> Public host protection active</p>
-                    <p className="mt-1 leading-relaxed">Enter <code className="font-mono">ARCADE_SETUP_TOKEN</code> (or the one-time token printed to your server startup logs) to prevent unauthorized first-run hijack.</p>
+                    <p className="mt-1 leading-relaxed">Enter <code className="font-mono">SHOWREEL_SETUP_TOKEN</code> (or the one-time token printed to your server startup logs) to prevent unauthorized first-run hijack.</p>
                     <input
                       aria-label="Setup token"
                       type="password"

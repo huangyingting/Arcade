@@ -49,7 +49,7 @@ function cookie(response: Response) {
 
 describe('production product contract against an isolated database', { concurrency: false, timeout: 300000 }, () => {
   before(async () => {
-    temp = await mkdtemp(path.join(tmpdir(), 'arcade-product-'));
+    temp = await mkdtemp(path.join(tmpdir(), 'showreel-product-'));
     const listener = createServer();
     await new Promise<void>((resolve) => listener.listen(0, '127.0.0.1', resolve));
     const address = listener.address(); assert.ok(address && typeof address !== 'string');
@@ -59,7 +59,7 @@ describe('production product contract against an isolated database', { concurren
     const url = `file:${path.join(temp, 'test.db')}`;
     const env = {
       ...process.env, NODE_ENV: 'production', DATABASE_URL: url, NEXTAUTH_URL: base,
-      NEXTAUTH_SECRET: randomBytes(48).toString('base64url'), ARCADE_STORAGE_DIR: path.join(temp, 'storage'),
+      NEXTAUTH_SECRET: randomBytes(48).toString('base64url'), SHOWREEL_STORAGE_DIR: path.join(temp, 'storage'),
       AZURE_OPENAI_ENDPOINT: '', AZURE_OPENAI_API_KEY: '', AZURE_OPENAI_DEPLOYMENT: '',
       AZURE_SPEECH_KEY: '', AZURE_SPEECH_REGION: '', EMAIL_DELIVERY_URL: '', EMAIL_DELIVERY_TOKEN: '',
       GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '',
@@ -203,7 +203,7 @@ describe('production product contract against an isolated database', { concurren
   it('records consented leads and deduplicates actual viewer events', async () => {
     const first = await call('/api/analytics', 'POST', { assetId: shareId, eventType: 'VIEW', stepIndex: 0, durationMs: 0 });
     status(first.response, 200, first.data);
-    const visitor = first.response.headers.getSetCookie().find((s) => s.startsWith('arcade-visitor='))?.split(';')[0]; assert.ok(visitor);
+    const visitor = first.response.headers.getSetCookie().find((s) => s.startsWith('showreel-visitor='))?.split(';')[0]; assert.ok(visitor);
     status((await call('/api/analytics', 'POST', { assetId: shareId, eventType: 'VIEW', stepIndex: 0, durationMs: 0 }, visitor)).response, 200);
     assert.equal((await db.flow.findUniqueOrThrow({ where: { id: flowId } })).viewsCount, 1);
     const chapter = blankStep(1, true); chapter.title = 'Stay in touch';
@@ -262,7 +262,7 @@ describe('production product contract against an isolated database', { concurren
     const page = await context.newPage();
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    const artifacts = process.env.ARCADE_TEST_ARTIFACTS;
+    const artifacts = process.env.SHOWREEL_TEST_ARTIFACTS;
     if (artifacts) await mkdir(artifacts, { recursive: true });
     try {
       await page.goto(base); await page.evaluate(() => document.fonts.ready);

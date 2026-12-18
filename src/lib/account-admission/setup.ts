@@ -11,7 +11,7 @@ let generatedAutoToken: string | null = null;
 let autoTokenAnnounced = false;
 
 function expectedSetupToken(request: Request): { required: boolean; token: string | null } {
-  const configured = process.env.ARCADE_SETUP_TOKEN?.trim() || '';
+  const configured = process.env.SHOWREEL_SETUP_TOKEN?.trim() || '';
   if (configured) return { required: true, token: configured };
   if (isLoopbackOrigin(request)) return { required: false, token: null };
   if (!generatedAutoToken) {
@@ -19,7 +19,7 @@ function expectedSetupToken(request: Request): { required: boolean; token: strin
   }
   if (!autoTokenAnnounced) {
     autoTokenAnnounced = true;
-    console.warn(`[Arcade Setup] Public self-host first-run setup token: ${generatedAutoToken}`);
+    console.warn(`[Showreel Setup] Public self-host first-run setup token: ${generatedAutoToken}`);
   }
   return { required: true, token: generatedAutoToken };
 }

@@ -18,14 +18,14 @@ function hmac(key: Buffer | string, data: string): Buffer {
 }
 
 export function getS3Config(): S3DriverConfig | null {
-  if (process.env.ARCADE_STORAGE_BACKEND !== 's3') return null;
-  const endpoint = process.env.ARCADE_S3_ENDPOINT?.trim().replace(/\/+$/, '');
-  const bucket = process.env.ARCADE_S3_BUCKET?.trim();
-  const region = process.env.ARCADE_S3_REGION?.trim() || 'auto';
-  const accessKeyId = process.env.ARCADE_S3_ACCESS_KEY_ID?.trim();
-  const secretAccessKey = process.env.ARCADE_S3_SECRET_ACCESS_KEY?.trim();
+  if (process.env.SHOWREEL_STORAGE_BACKEND !== 's3') return null;
+  const endpoint = process.env.SHOWREEL_S3_ENDPOINT?.trim().replace(/\/+$/, '');
+  const bucket = process.env.SHOWREEL_S3_BUCKET?.trim();
+  const region = process.env.SHOWREEL_S3_REGION?.trim() || 'auto';
+  const accessKeyId = process.env.SHOWREEL_S3_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = process.env.SHOWREEL_S3_SECRET_ACCESS_KEY?.trim();
   if (!endpoint || !bucket || !accessKeyId || !secretAccessKey) {
-    throw new ProductionError('S3 storage requires ARCADE_S3_ENDPOINT, ARCADE_S3_BUCKET, ARCADE_S3_ACCESS_KEY_ID, and ARCADE_S3_SECRET_ACCESS_KEY.', 'INVALID_STORAGE_CONFIG', 503);
+    throw new ProductionError('S3 storage requires SHOWREEL_S3_ENDPOINT, SHOWREEL_S3_BUCKET, SHOWREEL_S3_ACCESS_KEY_ID, and SHOWREEL_S3_SECRET_ACCESS_KEY.', 'INVALID_STORAGE_CONFIG', 503);
   }
   return { endpoint, bucket, region, accessKeyId, secretAccessKey };
 }

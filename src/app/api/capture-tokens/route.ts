@@ -25,7 +25,7 @@ export const POST = api(async (request) => {
   const activeCount = await prisma.captureToken.count({ where: { workspaceId: workspace.id, revokedAt: null } });
   if (activeCount >= 25) throw new HttpError(400, 'Revoke an existing capture token before creating another.');
 
-  const rawToken = `arc_cap_${randomBytes(24).toString('base64url')}`;
+  const rawToken = `shr_cap_${randomBytes(24).toString('base64url')}`;
   const expiresAt = typeof input.expiresInDays === 'number' && input.expiresInDays > 0 && input.expiresInDays <= 365
     ? new Date(Date.now() + Math.round(input.expiresInDays) * 86_400_000)
     : new Date(Date.now() + 90 * 86_400_000);
